@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { getParkings, getNearbyParkings, searchParkings, getParkingById, searchSuggestions } from '../controllers/parking.controller';
+import { getParkingReviews } from '../controllers/review.controller';
+import { authenticate } from '../middleware/auth.middleware';
+const router = Router();
+router.get('/', getParkings);
+router.get('/nearby', getNearbyParkings);
+router.get('/search', searchParkings);
+router.get('/suggestions', searchSuggestions);
+router.get('/:id', getParkingById);
+router.get('/:id/reviews', authenticate, getParkingReviews);
+export default router;

@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { createParking, getOwnerParkings, updateParking, toggleParkingActive, getOwnerReservations, getOwnerStats } from '../controllers/owner.controller';
+import { getOwnerReviews } from '../controllers/review.controller';
+import { authenticate, requireRole } from '../middleware/auth.middleware';
+const router = Router();
+router.use(authenticate, requireRole('OWNER', 'ADMIN'));
+router.post('/parkings', createParking);
+router.get('/parkings', getOwnerParkings);
+router.patch('/parkings/:id', updateParking);
+router.patch('/parkings/:id/toggle-active', toggleParkingActive);
+router.get('/reservations', getOwnerReservations);
+router.get('/stats', getOwnerStats);
+router.get('/reviews', getOwnerReviews);
+export default router;

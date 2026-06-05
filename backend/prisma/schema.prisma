@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  DRIVER
+  OWNER
+  ADMIN
+}
+
+enum ParkingType {
+  PUBLIC
+  PRIVATE
+}
+
+enum ReservationType {
+  ONE_TIME
+  LONG_TERM
+}
+
+enum ReservationStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CARD
+  CASH
+  APPLE_PAY
+  GOOGLE_PAY
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ParkingSpotStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  OUT_OF_SERVICE
+}
+
+model User {
+  id              String        @id @default(uuid())
+  fullName        String
+  email           String        @unique
+  passwordHash    String
+  role            UserRole      @default(DRIVER)
+  phoneNumber     String?
+  profileImageUrl String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  reservations    Reservation[]
+  payments        Payment[]
+  parkings        ParkingLocation[] @relation("OwnerParkings")
+  ownerProfile    OwnerProfile?
+  adminActions    AdminAction[]
+  notifications   Notification[]
+  reviews         Review[]
+
+  @@map("users")
+}
+
+model OwnerProfile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccount    String?
+  taxId          String?
+  verified       Boolean  @default(false)
+  totalEarnings  Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("owner_profiles")
+}
+
+model ParkingLocation {
+  id             String      @id @default(uuid())
+  ownerId        String?
+  owner          User?       @relation("OwnerParkings", fields: [ownerId], references: [id])
+  name           String
+  description    String?
+  address        String
+  city           String
+  latitude       Float
+  longitude      Float
+  parkingType    ParkingType
+  pricePerHour   Float
+  totalSpots     Int
+  availableSpots Int?
+  isActive       Boolean        @default(false)
+  isApproved     Boolean        @default(false)
+  approvalStatus ApprovalStatus @default(PENDING)
+  opensAt      String      @default("00:00")
+  closesAt     String      @default("23:59")
+  amenities    String[]    @default([])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  spots        ParkingSpot[]
+  reservations Reservation[]
+  images       ParkingImage[]
+  reviews      Review[]
+
+  @@map("parking_locations")
+}
+
+model ParkingSpot {
+  id                String            @id @default(uuid())
+  parkingLocationId String
+  parkingLocation   ParkingLocation   @relation(fields: [parkingLocationId], references: [id], onDelete: Cascade)
+  spotNumber        String
+  status            ParkingSpotStatus @default(AVAILABLE)
+  isAvailable       Boolean           @default(true)
+
+  reservations      Reservation[]
+
+  @@map("parking_spots")
+}
+
+model Reservation {
+  id                String            @id @default(uuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id])
+  parkingLocationId String
+  parkingLocation   ParkingLocation   @relation(fields: [parkingLocationId], references: [id])
+  parkingSpotId     String?
+  parkingSpot       ParkingSpot?      @relation(fields: [parkingSpotId], references: [id])
+  reservationType   ReservationType
+  startTime         DateTime
+  endTime           DateTime
+  durationMinutes   Int
+  chargedHours      Int?
+  totalPrice        Float
+  status            ReservationStatus @default(UPCOMING)
+  qrCode            String            @unique
+  ticketCode        String            @unique
+  entryTime         DateTime?
+  exitTime          DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  payment           Payment?
+  qrTicket          QrTicket?
+  review            Review?
+
+  @@map("reservations")
+}
+
+model Payment {
+  id                   String        @id @default(uuid())
+  reservationId        String        @unique
+  reservation          Reservation   @relation(fields: [reservationId], references: [id])
+  userId               String
+  user                 User          @relation(fields: [userId], references: [id])
+  amount               Float
+  currency             String        @default("EUR")
+  paymentMethod        PaymentMethod @default(CARD)
+  paymentStatus        PaymentStatus @default(PAID)
+  transactionReference String        @unique
+  paidAt               DateTime?
+  createdAt            DateTime      @default(now())
+
+  @@map("payments")
+}
+
+model QrTicket {
+  id            String      @id @default(uuid())
+  reservationId String      @unique
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  ticketData    Json
+  isUsed        Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@map("qr_tickets")
+}
+
+model ParkingImage {
+  id                String          @id @default(uuid())
+  parkingLocationId String
+  parkingLocation   ParkingLocation @relation(fields: [parkingLocationId], references: [id], onDelete: Cascade)
+  imageUrl          String
+  isPrimary         Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+
+  @@map("parking_images")
+}
+
+model Review {
+  id                String          @id @default(uuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id])
+  parkingLocationId String
+  parkingLocation   ParkingLocation @relation(fields: [parkingLocationId], references: [id])
+  reservationId     String          @unique
+  reservation       Reservation     @relation(fields: [reservationId], references: [id])
+  rating            Int
+  comment           String?
+  createdAt         DateTime        @default(now())
+
+  @@map("reviews")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  body      String
+  isRead    Boolean  @default(false)
+  type      String
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model AdminAction {
+  id         String   @id @default(uuid())
+  adminId    String
+  admin      User     @relation(fields: [adminId], references: [id])
+  action     String
+  targetType String
+  targetId   String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@map("admin_actions")
+}

@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "ParkPal",
+    "slug": "parkpal",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0E1A"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.parkpal.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "ParkPal needs your location to show nearby parking.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "ParkPal needs your location to show nearby parking.",
+        "NSCameraUsageDescription": "ParkPal needs camera access for profile photo.",
+        "NSPhotoLibraryUsageDescription": "ParkPal needs photo library access for profile photo."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A0E1A"
+      },
+      "package": "com.parkpal.app",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-location",
+      "expo-image-picker"
+    ]
+  }
+}

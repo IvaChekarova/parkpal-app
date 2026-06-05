@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { createReservation, getUserReservations, getReservationById, cancelReservation, validateEntry, validateExit } from '../controllers/reservation.controller';
+import { authenticate } from '../middleware/auth.middleware';
+const router = Router();
+router.use(authenticate);
+router.post('/', createReservation);
+router.get('/me', getUserReservations);
+router.get('/:id', getReservationById);
+router.patch('/:id/cancel', cancelReservation);
+router.patch('/:id/validate-entry', validateEntry);
+router.patch('/:id/validate-exit', validateExit);
+export default router;
