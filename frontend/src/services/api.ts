@@ -62,9 +62,11 @@ export const ownerApi = {
 // Admin APIs
 export const adminApi = {
   getUsers: () => api.get('/admin/users'),
+  updateUserStatus: (id: string, status: 'ACTIVE' | 'SUSPENDED') => api.patch(`/admin/users/${id}/status`, { status }),
   getParkings: () => api.get('/admin/parkings'),
   approveParking: (id: string) => api.patch(`/admin/parkings/${id}/approve`),
-  rejectParking: (id: string, note?: string) => api.patch(`/admin/parkings/${id}/reject`, { note }),
+  rejectParking: (id: string, rejectionReason: string, rejectionReasonKey?: string) =>
+    api.patch(`/admin/parkings/${id}/reject`, { rejectionReason, rejectionReasonKey }),
   getStats: () => api.get('/admin/stats'),
 };
 

@@ -82,17 +82,17 @@ export default function SearchScreen({ navigation, route }: any) {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission needed', 'Allow location access to use this feature.');
+        Alert.alert(t('permissionNeeded'), t('locationPermissionMessage'));
         return;
       }
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const [geo] = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-      const name = geo?.city || geo?.district || geo?.region || 'Current Location';
+      const name = geo?.city || geo?.district || geo?.region || t('currentLocation');
       setLocation(name);
       setSelectedLocation({ name, latitude: loc.coords.latitude, longitude: loc.coords.longitude });
       setSuggestions([]);
     } catch {
-      Alert.alert('Location error', 'Could not get your current location.');
+      Alert.alert(t('locationError'), t('couldNotGetLocation'));
     }
   };
 
@@ -354,7 +354,7 @@ export default function SearchScreen({ navigation, route }: any) {
               onPress={() => setPicker(null)}
               style={[styles.doneBar, { borderBottomColor: colors.border }]}
             >
-              <Text style={[styles.doneText, { color: Colors.primary }]}>Done</Text>
+              <Text style={[styles.doneText, { color: Colors.primary }]}>{t('done')}</Text>
             </TouchableOpacity>
           )}
           <DateTimePicker
@@ -387,9 +387,9 @@ const styles = StyleSheet.create({
   groupLabel: { ...Typography.caption, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: Spacing.sm },
   locationInput: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
-    padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm,
+    height: 54, paddingHorizontal: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm,
   },
-  locationText: { flex: 1, ...Typography.body },
+  locationText: { flex: 1, ...Typography.body, height: 52, lineHeight: 20, paddingVertical: 0, textAlignVertical: 'center', includeFontPadding: false },
   useLocBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: Spacing.sm, marginBottom: Spacing.sm },
   useLocText: { ...Typography.bodyMedium },
   suggestionsBox: {

@@ -188,7 +188,10 @@ export default function AddEditParkingScreen({ route, navigation }: any) {
       }
       navigation.goBack();
     } catch (err: any) {
-      Toast.show({ type: 'error', text1: 'Error', text2: err.message });
+      const message = err.message === 'Your account is suspended. Please contact support.'
+        ? t('accountSuspendedMessage')
+        : err.message;
+      Toast.show({ type: 'error', text1: t('error'), text2: message });
     } finally {
       setLoading(false);
     }
@@ -249,6 +252,7 @@ export default function AddEditParkingScreen({ route, navigation }: any) {
             placeholder={t('addressPlaceholder')}
             containerStyle={styles.inputSpacing}
           />
+          {/* Place names stay untranslated. */}
           <Input
             label={t('cityLabel')}
             value={form.city}
@@ -316,7 +320,7 @@ export default function AddEditParkingScreen({ route, navigation }: any) {
                 value={form.totalSpots}
                 onChangeText={v => set('totalSpots', v)}
                 error={errors.totalSpots}
-                placeholder="e.g. 10"
+                placeholder={t('totalSpotsPlaceholder')}
                 keyboardType="number-pad"
               />
             </View>
@@ -426,7 +430,7 @@ export default function AddEditParkingScreen({ route, navigation }: any) {
               onPress={() => setPicker(null)}
               style={[styles.doneBar, { borderBottomColor: colors.border }]}
             >
-              <Text style={[styles.doneText, { color: Colors.primary }]}>Done</Text>
+              <Text style={[styles.doneText, { color: Colors.primary }]}>{t('done')}</Text>
             </TouchableOpacity>
           )}
           <DateTimePicker

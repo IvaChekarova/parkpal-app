@@ -11,6 +11,26 @@ import { Colors, Typography, Spacing, BorderRadius } from '../../theme/colors';
 import Toast from 'react-native-toast-message';
 import { useTranslation } from 'react-i18next';
 
+const REJECTION_REASON_KEYS = [
+  'rejectReasonImages',
+  'rejectReasonAddress',
+  'rejectReasonDuplicate',
+  'rejectReasonMissingInfo',
+];
+
+const REJECTION_REASON_ALIASES: Record<string, string> = {
+  'Images do not clearly show the parking space.': 'rejectReasonImages',
+  'Images do not clearly show a parking space.': 'rejectReasonImages',
+  'Сликите не го прикажуваат јасно паркинг местото.': 'rejectReasonImages',
+  'Address could not be verified.': 'rejectReasonAddress',
+  'Адресата не може да се потврди.': 'rejectReasonAddress',
+  'Duplicate listing.': 'rejectReasonDuplicate',
+  'Дупликат листинг.': 'rejectReasonDuplicate',
+  'Missing required information.': 'rejectReasonMissingInfo',
+  'Недостасуваат потребни информации.': 'rejectReasonMissingInfo',
+  'Insufficient photo quality.': 'rejectReasonMissingInfo',
+};
+
 export default function OwnerListingsScreen({ navigation }: any) {
   const { colors } = useTheme();
   const { formatPrice } = useCurrency();
@@ -65,6 +85,12 @@ export default function OwnerListingsScreen({ navigation }: any) {
     return t('active');
   };
 
+  const formatRejectionReason = (reason?: string) => {
+    if (!reason) return '';
+    const key = REJECTION_REASON_KEYS.includes(reason) ? reason : REJECTION_REASON_ALIASES[reason];
+    return key ? t(key) : reason;
+  };
+
   const renderItem = ({ item: p }: any) => (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.cardHeader}>
@@ -72,7 +98,7 @@ export default function OwnerListingsScreen({ navigation }: any) {
           <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={1}>{p.name}</Text>
           <Text style={[styles.cardAddress, { color: colors.textSecondary }]} numberOfLines={1}>{p.address}</Text>
         </View>
-        <Badge label={getStatusLabel(p)} variant={getStatusVariant(p)} size="sm" />
+        <Badge label={getStatusLabel(p)} variant={getStatusVariant(p)} small />
       </View>
 
       <View style={[styles.infoRow]}>
@@ -89,6 +115,16 @@ export default function OwnerListingsScreen({ navigation }: any) {
           <Text style={[styles.infoText, { color: colors.textSecondary }]}>{p.opensAt}–{p.closesAt}</Text>
         </View>
       </View>
+
+      {p.approvalStatus === 'REJECTED' && p.rejectionReason && (
+        <View style={[styles.rejectionBox, { backgroundColor: Colors.error + '10', borderColor: Colors.error + '30' }]}>
+          <Ionicons name="alert-circle-outline" size={16} color={Colors.error} />
+          <View style={styles.rejectionTextWrap}>
+            <Text style={[styles.rejectionLabel, { color: Colors.error }]}>{t('reasonForRejection')}</Text>
+            <Text style={[styles.rejectionText, { color: colors.textSecondary }]}>{formatRejectionReason(p.rejectionReason)}</Text>
+          </View>
+        </View>
+      )}
 
       <View style={[styles.cardActions, { borderTopColor: colors.border }]}>
         <TouchableOpacity onPress={() => navigation.navigate('AddParking', { parking: p })} style={styles.actionBtn}>
@@ -157,6 +193,14 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', gap: Spacing.xl, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   infoItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   infoText: { ...Typography.caption },
+  rejectionBox: {
+    flexDirection: 'row', gap: Spacing.sm,
+    marginHorizontal: Spacing.lg, marginBottom: Spacing.lg,
+    padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1,
+  },
+  rejectionTextWrap: { flex: 1, gap: 2 },
+  rejectionLabel: { ...Typography.captionMedium },
+  rejectionText: { ...Typography.caption },
   cardActions: { flexDirection: 'row', borderTopWidth: 1 },
   actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: Spacing.md },
   actionText: { ...Typography.captionMedium },

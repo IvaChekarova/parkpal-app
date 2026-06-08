@@ -7,10 +7,12 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useCurrency } from '../../providers/CurrencyProvider';
 import { adminApi } from '../../services/api';
 import { Colors, Typography, Spacing, BorderRadius } from '../../theme/colors';
+import { useTranslation } from 'react-i18next';
 
 export default function AdminDashboardScreen({ navigation }: any) {
   const { colors } = useTheme();
   const { formatPrice } = useCurrency();
+  const { t } = useTranslation();
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -57,7 +59,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>Admin Panel</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('adminPanel')}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -66,22 +68,22 @@ export default function AdminDashboardScreen({ navigation }: any) {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.greeting}>
-            <Text style={[styles.greetText, { color: colors.text }]}>Platform Overview ⚙️</Text>
-            <Text style={[styles.greetSub, { color: colors.textSecondary }]}>ParkPal admin control panel</Text>
+            <Text style={[styles.greetText, { color: colors.text }]}>{t('platformOverview')}</Text>
+            <Text style={[styles.greetSub, { color: colors.textSecondary }]}>{t('adminControlPanel')}</Text>
           </View>
 
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PLATFORM STATS</Text>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{t('platformStats').toUpperCase()}</Text>
           <View style={styles.statsGrid}>
-            <StatCard icon="people-outline" label="Total Users" value={stats?.totalUsers ?? 0} />
-            <StatCard icon="business-outline" label="Parkings" value={stats?.totalParkings ?? 0} color={Colors.cyan} />
-            <StatCard icon="calendar-outline" label="Reservations" value={stats?.totalReservations ?? 0} color={Colors.success} />
-            <StatCard icon="hourglass-outline" label="Pending" value={stats?.pendingParkings ?? 0} color={Colors.warning} sub="Need review" />
+            <StatCard icon="people-outline" label={t('totalUsers')} value={stats?.totalUsers ?? 0} />
+            <StatCard icon="business-outline" label={t('parkings')} value={stats?.totalParkings ?? 0} color={Colors.cyan} />
+            <StatCard icon="calendar-outline" label={t('reservations')} value={stats?.totalReservations ?? 0} color={Colors.success} />
+            <StatCard icon="hourglass-outline" label={t('pending')} value={stats?.pendingParkings ?? 0} color={Colors.warning} sub={t('needReview')} />
           </View>
 
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>MANAGEMENT</Text>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>{t('management').toUpperCase()}</Text>
           <View style={styles.navList}>
-            <NavRow icon="person-outline" label="Users" onPress={() => navigation.navigate('AdminUsers')} />
-            <NavRow icon="business-outline" label="Parking Listings" badge={stats?.pendingParkings} onPress={() => navigation.navigate('AdminParkings')} color={Colors.cyan} />
+            <NavRow icon="person-outline" label={t('users')} onPress={() => navigation.navigate('AdminUsers')} />
+            <NavRow icon="business-outline" label={t('parkingListings')} badge={stats?.pendingParkings} onPress={() => navigation.navigate('AdminParkings')} color={Colors.cyan} />
           </View>
 
           <View style={{ height: 40 }} />

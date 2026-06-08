@@ -23,6 +23,11 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
     const { parkingLocationId, reservationType, startTime, endTime } = req.body;
     const userId = req.user!.id;
 
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { status: true } });
+    if (user?.status === 'SUSPENDED') {
+      return res.status(403).json({ message: 'Your account is suspended. Please contact support.' });
+    }
+
     if (!parkingLocationId || !reservationType || !startTime || !endTime) {
       return res.status(400).json({ message: 'All fields are required' });
     }

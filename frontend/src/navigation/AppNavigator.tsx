@@ -43,7 +43,8 @@ function DriverTabs() {
   const { colors } = useTheme();
   const { user } = useAuth();
   const { t } = useTranslation();
-  const isOwner = user?.role === 'OWNER';
+  const canAccessOwnerFlow = user?.role === 'OWNER' || user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN';
 
   return (
     <Tab.Navigator
@@ -64,7 +65,8 @@ function DriverTabs() {
           let name: any;
           if (route.name === 'Home') name = focused ? 'home' : 'home-outline';
           else if (route.name === 'Reservations') name = focused ? 'calendar' : 'calendar-outline';
-          else if (route.name === 'OwnerTab') name = focused ? 'business' : 'business-outline';
+          else if (route.name === 'Owner') name = focused ? 'business' : 'business-outline';
+          else if (route.name === 'Admin') name = focused ? 'settings' : 'settings-outline';
           else if (route.name === 'Profile') name = focused ? 'person' : 'person-outline';
           return <Ionicons name={name} size={22} color={color} />;
         },
@@ -72,11 +74,18 @@ function DriverTabs() {
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ tabBarLabel: t('home') }} />
       <Tab.Screen name="Reservations" component={ReservationsScreen} options={{ tabBarLabel: t('myReservations') }} />
-      {isOwner && (
+      {canAccessOwnerFlow && (
         <Tab.Screen
-          name="OwnerTab"
+          name="Owner"
           component={OwnerDashboardScreen}
           options={{ tabBarLabel: t('ownerTab') }}
+        />
+      )}
+      {isAdmin && (
+        <Tab.Screen
+          name="Admin"
+          component={AdminDashboardScreen}
+          options={{ tabBarLabel: t('adminTab') }}
         />
       )}
       <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: t('profile') }} />
@@ -120,7 +129,7 @@ function AppStack() {
 }
 
 export default function AppNavigator() {
-  const { user, loading } = useAuth();
-  if (loading) return null;
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
   return user ? <AppStack /> : <AuthStack />;
 }

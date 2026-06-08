@@ -32,7 +32,7 @@ export const register = async (req: Request, res: Response) => {
 
     const user = await prisma.user.create({
       data: { fullName, email, passwordHash, role: userRole as any },
-      select: { id: true, fullName: true, email: true, role: true, profileImageUrl: true, createdAt: true },
+      select: { id: true, fullName: true, email: true, role: true, status: true, profileImageUrl: true, createdAt: true },
     });
 
     if (userRole === 'OWNER') {
@@ -67,6 +67,7 @@ export const login = async (req: Request, res: Response) => {
         fullName: user.fullName,
         email: user.email,
         role: user.role,
+        status: user.status,
         profileImageUrl: user.profileImageUrl,
         createdAt: user.createdAt,
       },
@@ -81,7 +82,7 @@ export const me = async (req: AuthRequest, res: Response) => {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
       select: {
-        id: true, fullName: true, email: true, role: true,
+        id: true, fullName: true, email: true, role: true, status: true,
         profileImageUrl: true, phoneNumber: true, createdAt: true,
         _count: { select: { reservations: true } },
       },

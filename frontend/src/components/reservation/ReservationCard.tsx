@@ -119,7 +119,7 @@ export const ReservationCard: React.FC<ReservationCardProps> = ({
               onPress={onCancel}
               style={[styles.actionBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: Colors.error }]}
             >
-              <Text style={[styles.actionBtnText, { color: Colors.error }]}>Cancel</Text>
+              <Text style={[styles.actionBtnText, { color: Colors.error }]}>{t('cancel')}</Text>
             </TouchableOpacity>
           )}
         </View>

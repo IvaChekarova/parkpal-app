@@ -7,6 +7,7 @@ interface User {
   fullName: string;
   email: string;
   role: 'DRIVER' | 'OWNER' | 'ADMIN';
+  status?: 'ACTIVE' | 'SUSPENDED';
   profileImageUrl?: string;
   phoneNumber?: string;
   createdAt: string;

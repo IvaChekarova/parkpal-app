@@ -102,14 +102,14 @@ export default function SearchResultsScreen({ route, navigation }: any) {
   };
 
   const formatSummary = () => {
-    const loc = params.location?.name || params.location || 'Nearby';
+    const loc = params.location?.name || params.location || t('nearby');
     if (params.searchType === 'LONG_TERM') {
       const from = params.fromDate ? format(new Date(params.fromDate), 'MMM d') : '';
       const to = params.toDate ? format(new Date(params.toDate), 'MMM d') : '';
-      return `Long-term · ${loc}${from ? ` · ${from}–${to}` : ''}`;
+      return `${t('longTermSummary')} · ${loc}${from ? ` · ${from}–${to}` : ''}`;
     }
     const dateStr = params.date ? format(new Date(params.date), 'MMM d') : '';
-    return `One-time · ${loc}${dateStr ? ` · ${dateStr}` : ''}`;
+    return `${t('oneTimeSummary')} · ${loc}${dateStr ? ` · ${dateStr}` : ''}`;
   };
 
   const initialRegion = parkings.length > 0
@@ -160,7 +160,7 @@ export default function SearchResultsScreen({ route, navigation }: any) {
           </Text>
           <TouchableOpacity style={[styles.filterBtn, { borderColor: colors.border }]}>
             <Ionicons name="options-outline" size={16} color={colors.text} />
-            <Text style={[styles.filterText, { color: colors.text }]}>Filter</Text>
+            <Text style={[styles.filterText, { color: colors.text }]}>{t('filter')}</Text>
           </TouchableOpacity>
         </View>
 

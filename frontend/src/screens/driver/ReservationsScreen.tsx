@@ -39,17 +39,17 @@ export default function ReservationsScreen({ navigation }: any) {
   };
 
   const handleCancel = async (id: string) => {
-    Alert.alert('Cancel Reservation', 'Are you sure you want to cancel this reservation?', [
-      { text: 'Keep it', style: 'cancel' },
+    Alert.alert(t('cancelReservation'), t('cancelConfirmMsg'), [
+      { text: t('keepIt'), style: 'cancel' },
       {
-        text: 'Cancel', style: 'destructive',
+        text: t('cancel'), style: 'destructive',
         onPress: async () => {
           try {
             await reservationApi.cancel(id);
-            Toast.show({ type: 'success', text1: 'Reservation cancelled' });
+            Toast.show({ type: 'success', text1: t('reservationCancelled') });
             loadReservations();
           } catch (err: any) {
-            Toast.show({ type: 'error', text1: 'Failed', text2: err.message });
+            Toast.show({ type: 'error', text1: t('failed'), text2: err.message });
           }
         },
       },

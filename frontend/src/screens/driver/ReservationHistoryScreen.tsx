@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   stars: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.xl },
   commentInput: {
     borderWidth: 1, borderRadius: BorderRadius.lg,
-    padding: Spacing.md, ...Typography.body,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, ...Typography.body,
     minHeight: 80, textAlignVertical: 'top', marginBottom: Spacing.lg,
   },
   submitBtn: { height: 52, borderRadius: BorderRadius.lg, alignItems: 'center', justifyContent: 'center' },

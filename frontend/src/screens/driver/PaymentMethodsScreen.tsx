@@ -206,6 +206,7 @@ export default function PaymentMethodsScreen({ navigation }: any) {
               value={name} onChangeText={setName} error={errors.name} colors={colors}
               autoCapitalize="words" autoCorrect={false} />
 
+            {/* Card masks and CVV stay untranslated because they are payment input formats. */}
             <Field label={t('cardNumber')} placeholder="0000 0000 0000 0000"
               value={number} onChangeText={v => setNumber(formatCardNumber(v))}
               error={errors.number} colors={colors} keyboardType="number-pad" maxLength={19}
@@ -313,8 +314,8 @@ const styles = StyleSheet.create({
 
   fieldGroup: { marginBottom: Spacing.sm },
   fieldLabel: { ...Typography.caption, marginBottom: Spacing.xs },
-  fieldWrapper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: BorderRadius.lg, overflow: 'hidden' },
-  fieldInput: { flex: 1, ...Typography.body, paddingHorizontal: Spacing.lg, paddingVertical: 14 },
+  fieldWrapper: { flexDirection: 'row', alignItems: 'center', height: 52, borderWidth: 1, borderRadius: BorderRadius.lg, overflow: 'hidden' },
+  fieldInput: { flex: 1, ...Typography.body, height: 50, lineHeight: 20, paddingHorizontal: Spacing.lg, paddingVertical: 0, textAlignVertical: 'center', includeFontPadding: false },
   fieldTrailing: { paddingRight: Spacing.lg },
   errText: { ...Typography.caption, color: Colors.error, marginTop: 4 },
 

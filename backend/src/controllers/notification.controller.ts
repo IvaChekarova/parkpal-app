@@ -18,10 +18,11 @@ export async function createNotification(params: {
   rating?: number;
   amount?: string;
   reason?: string;
+  reasonKey?: string;
   deduplicate?: boolean;
 }): Promise<void> {
   try {
-    const { userId, reservationId, parkingLocationId, title, body, type, parkingName, rating, amount, reason, deduplicate } = params;
+    const { userId, reservationId, parkingLocationId, title, body, type, parkingName, rating, amount, reason, reasonKey, deduplicate } = params;
 
     if (deduplicate && reservationId) {
       const exists = await prisma.notification.count({
@@ -41,6 +42,7 @@ export async function createNotification(params: {
     if (rating)            data.rating            = rating;
     if (amount)            data.amount            = amount;
     if (reason)            data.reason            = reason;
+    if (reasonKey)         data.reasonKey         = reasonKey;
 
     await prisma.notification.create({
       data: {

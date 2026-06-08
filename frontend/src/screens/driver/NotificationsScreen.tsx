@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator,
+  Modal, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -50,6 +51,26 @@ const TYPE_STYLE: Record<string, { icon: string; color: string }> = {
 
 const DEFAULT_STYLE = { icon: 'notifications-outline', color: '#94A3B8' };
 
+const REJECTION_REASON_KEYS = [
+  'rejectReasonImages',
+  'rejectReasonAddress',
+  'rejectReasonDuplicate',
+  'rejectReasonMissingInfo',
+];
+
+const REJECTION_REASON_ALIASES: Record<string, string> = {
+  'Images do not clearly show the parking space.': 'rejectReasonImages',
+  'Images do not clearly show a parking space.': 'rejectReasonImages',
+  'Сликите не го прикажуваат јасно паркинг местото.': 'rejectReasonImages',
+  'Address could not be verified.': 'rejectReasonAddress',
+  'Адресата не може да се потврди.': 'rejectReasonAddress',
+  'Duplicate listing.': 'rejectReasonDuplicate',
+  'Дупликат листинг.': 'rejectReasonDuplicate',
+  'Missing required information.': 'rejectReasonMissingInfo',
+  'Недостасуваат потребни информации.': 'rejectReasonMissingInfo',
+  'Insufficient photo quality.': 'rejectReasonMissingInfo',
+};
+
 function timeAgo(iso: string, t: (k: string, o?: any) => string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
@@ -60,12 +81,20 @@ function timeAgo(iso: string, t: (k: string, o?: any) => string): string {
   return t('daysAgo', { count: Math.floor(hrs / 24) });
 }
 
+function formatType(type: string): string {
+  return type
+    .split('_')
+    .map(w => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
 export default function NotificationsScreen({ navigation }: any) {
   const { colors, isDark } = useTheme();
   const { t, i18n } = useTranslation();
   const { refetch: refetchCount } = useNotifications();
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [selectedNotification, setSelectedNotification] = useState<AppNotification | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -88,7 +117,17 @@ export default function NotificationsScreen({ navigation }: any) {
 
   // Prefer i18n translation (supports MK); fall back to stored English text
   const getText = (item: AppNotification) => {
-    const d = item.data ?? {};
+    const d = { ...(item.data ?? {}) };
+    if (item.type === 'LISTING_REJECTED') {
+      const reasonKey = typeof d.reasonKey === 'string'
+        ? d.reasonKey
+        : typeof d.reason === 'string' && REJECTION_REASON_KEYS.includes(d.reason)
+        ? d.reason
+        : typeof d.reason === 'string'
+        ? REJECTION_REASON_ALIASES[d.reason]
+        : undefined;
+      if (reasonKey) d.reason = t(reasonKey);
+    }
     const tk = `notifTitle_${item.type}`;
     const bk = `notifBody_${item.type}`;
     return {
@@ -105,6 +144,11 @@ export default function NotificationsScreen({ navigation }: any) {
     } catch {}
   };
 
+  const openNotification = (item: AppNotification) => {
+    setSelectedNotification({ ...item, isRead: true });
+    if (!item.isRead) markRead(item.id);
+  };
+
   const markAllRead = async () => {
     try {
       await notificationApi.markAllRead();
@@ -117,6 +161,7 @@ export default function NotificationsScreen({ navigation }: any) {
     try {
       await notificationApi.remove(id); // soft-dismiss on backend
       setNotifications(prev => prev.filter(n => n.id !== id)); // hide immediately in UI
+      if (selectedNotification?.id === id) setSelectedNotification(null);
       refetchCount();
     } catch {}
   };
@@ -128,7 +173,7 @@ export default function NotificationsScreen({ navigation }: any) {
     const { title, body } = getText(item);
     return (
       <TouchableOpacity
-        onPress={() => !item.isRead && markRead(item.id)}
+        onPress={() => openNotification(item)}
         activeOpacity={0.85}
         style={[
           styles.row,
@@ -152,13 +197,70 @@ export default function NotificationsScreen({ navigation }: any) {
         </View>
 
         <TouchableOpacity
-          onPress={() => remove(item.id)}
+          onPress={(e: any) => { e.stopPropagation?.(); remove(item.id); }}
           style={styles.deleteBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons name="close" size={16} color={colors.textMuted} />
         </TouchableOpacity>
       </TouchableOpacity>
+    );
+  };
+
+  const renderDetailsModal = () => {
+    if (!selectedNotification) return null;
+
+    const style = TYPE_STYLE[selectedNotification.type] ?? DEFAULT_STYLE;
+    const { title, body } = getText(selectedNotification);
+    const createdAt = new Intl.DateTimeFormat(i18n.language === 'mk' ? 'mk-MK' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(selectedNotification.createdAt));
+
+    return (
+      <Modal visible transparent animationType="slide">
+        <TouchableOpacity
+          style={styles.overlay}
+          activeOpacity={1}
+          onPress={() => setSelectedNotification(null)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={[styles.sheet, { backgroundColor: colors.surface }]}
+          >
+            <View style={styles.sheetTop}>
+              <View style={[styles.modalIconWrap, { backgroundColor: style.color + '18' }]}>
+                <Ionicons name={style.icon as any} size={24} color={style.color} />
+              </View>
+              <TouchableOpacity
+                onPress={() => setSelectedNotification(null)}
+                style={[styles.closeBtn, { backgroundColor: colors.surfaceAlt }]}
+              >
+                <Ionicons name="close" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.modalScroll}
+            >
+              <Text style={[styles.modalTitle, { color: colors.text }]}>{title}</Text>
+
+              <View style={styles.metaWrap}>
+                <View style={[styles.typePill, { backgroundColor: style.color + '12' }]}>
+                  <Text style={[styles.typePillText, { color: style.color }]}>{formatType(selectedNotification.type)}</Text>
+                </View>
+                <Text style={[styles.metaText, { color: colors.textMuted }]}>{createdAt}</Text>
+                <Text style={[styles.metaText, { color: colors.textMuted }]}>
+                  {selectedNotification.isRead ? t('read') : t('unread')}
+                </Text>
+              </View>
+
+              <Text style={[styles.modalBody, { color: colors.textSecondary }]}>{body}</Text>
+            </ScrollView>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     );
   };
 
@@ -196,6 +298,7 @@ export default function NotificationsScreen({ navigation }: any) {
           showsVerticalScrollIndicator={false}
         />
       )}
+      {renderDetailsModal()}
     </SafeAreaView>
   );
 }
@@ -228,6 +331,31 @@ const styles = StyleSheet.create({
   time: { ...Typography.caption, marginLeft: Spacing.sm },
   body: { ...Typography.body },
   deleteBtn: { padding: 2, flexShrink: 0 },
+
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '82%',
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    paddingBottom: 40,
+  },
+  sheetTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.lg },
+  modalIconWrap: {
+    width: 48, height: 48, borderRadius: BorderRadius.lg,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  closeBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  modalScroll: { paddingBottom: Spacing.sm },
+  modalTitle: { ...Typography.sectionTitle, marginBottom: Spacing.md },
+  metaWrap: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.lg },
+  typePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: BorderRadius.full },
+  typePillText: { ...Typography.captionMedium },
+  metaText: { ...Typography.caption },
+  modalBody: { ...Typography.body, lineHeight: 24 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, paddingBottom: 80 },
   emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },

@@ -13,6 +13,11 @@ enum UserRole {
   ADMIN
 }
 
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 enum ParkingType {
   PUBLIC
   PRIVATE
@@ -63,6 +68,7 @@ model User {
   email           String        @unique
   passwordHash    String
   role            UserRole      @default(DRIVER)
+  status          UserStatus    @default(ACTIVE)
   phoneNumber     String?
   profileImageUrl String?
   createdAt       DateTime      @default(now())
@@ -110,6 +116,7 @@ model ParkingLocation {
   isActive       Boolean        @default(false)
   isApproved     Boolean        @default(false)
   approvalStatus ApprovalStatus @default(PENDING)
+  rejectionReason String?
   opensAt      String      @default("00:00")
   closesAt     String      @default("23:59")
   amenities    String[]    @default([])

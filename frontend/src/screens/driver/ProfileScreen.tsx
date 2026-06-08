@@ -32,7 +32,7 @@ export default function ProfileScreen({ navigation }: any) {
 
   const handlePickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') { Alert.alert('Permission needed', 'Please allow photo access.'); return; }
+    if (perm.status !== 'granted') { Alert.alert(t('permissionNeeded'), t('photoAccessPermission')); return; }
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -46,7 +46,7 @@ export default function ProfileScreen({ navigation }: any) {
         await api.post('/users/me/profile-image', { imageUrl });
         updateUser({ profileImageUrl: imageUrl });
       } catch (e) {
-        Alert.alert('Error', 'Failed to update profile image');
+        Alert.alert(t('error'), t('failedToUpdateProfileImage'));
       } finally {
         setUploadingImage(false);
       }
@@ -63,7 +63,7 @@ export default function ProfileScreen({ navigation }: any) {
   const settingsRows = [
     { icon: 'notifications-outline', label: t('notifications'), value: t('notificationsOn'), onPress: () => {} },
     { icon: 'cash-outline', label: t('currency'), value: currency, onPress: () => setActiveModal('currency') },
-    { icon: 'language-outline', label: t('language'), value: 'English', onPress: () => setActiveModal('language') },
+    { icon: 'language-outline', label: t('language'), value: t('currentLanguageName'), onPress: () => setActiveModal('language') },
     { icon: 'moon-outline', label: t('theme'), value: isDark ? t('dark') : t('light'), onPress: () => setActiveModal('theme') },
     { icon: 'shield-outline', label: t('privacy'), onPress: () => setActiveModal('privacy') },
     { icon: 'help-circle-outline', label: t('support'), onPress: () => setActiveModal('support') },

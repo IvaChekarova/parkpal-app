@@ -135,7 +135,10 @@ export default function PaymentScreen({ route, navigation }: any) {
       Toast.show({ type: 'success', text1: t('paymentSuccess'), text2: `${t('reservationCode')}: ${data.ticketCode}` });
       navigation.replace('DigitalTicket', { reservation: data });
     } catch (err: any) {
-      Toast.show({ type: 'error', text1: t('reservationFailed'), text2: err.message });
+      const message = err.message === 'Your account is suspended. Please contact support.'
+        ? t('accountSuspendedMessage')
+        : err.message;
+      Toast.show({ type: 'error', text1: t('reservationFailed'), text2: message });
     } finally {
       setProcessing(false);
     }
@@ -229,6 +232,7 @@ export default function PaymentScreen({ route, navigation }: any) {
                 value={cardholderName} onChangeText={setCardholderName}
                 error={errors.name} colors={colors} autoCapitalize="words" autoCorrect={false} />
 
+              {/* Card masks and CVV stay untranslated because they are payment input formats. */}
               <Field label={t('cardNumber')} placeholder="0000 0000 0000 0000"
                 value={cardNumber} onChangeText={v => setCardNumber(formatCardNumber(v))}
                 error={errors.card} colors={colors} keyboardType="number-pad" maxLength={19}
@@ -410,8 +414,8 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   fieldGroup: { marginBottom: Spacing.sm },
   fieldLabel: { ...Typography.caption, marginBottom: Spacing.xs },
-  fieldWrapper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: BorderRadius.lg, overflow: 'hidden' },
-  fieldInput: { flex: 1, ...Typography.body, paddingHorizontal: Spacing.lg, paddingVertical: 14 },
+  fieldWrapper: { flexDirection: 'row', alignItems: 'center', height: 52, borderWidth: 1, borderRadius: BorderRadius.lg, overflow: 'hidden' },
+  fieldInput: { flex: 1, ...Typography.body, height: 50, lineHeight: 20, paddingHorizontal: Spacing.lg, paddingVertical: 0, textAlignVertical: 'center', includeFontPadding: false },
   fieldTrailing: { paddingRight: Spacing.lg },
   errText: { ...Typography.caption, color: Colors.error, marginTop: 4 },
 

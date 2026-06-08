@@ -11,6 +11,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "seed": "ts-node prisma/seed.ts",
+    "demo:prepare": "ts-node prisma/prepare-demo.ts",
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {

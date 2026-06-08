@@ -19,6 +19,11 @@ function normalizeStr(s: string): string {
 
 export const createParking = async (req: AuthRequest, res: Response) => {
   try {
+    const user = await prisma.user.findUnique({ where: { id: req.user!.id }, select: { status: true } });
+    if (user?.status === 'SUSPENDED') {
+      return res.status(403).json({ message: 'Your account is suspended. Please contact support.' });
+    }
+
     const {
       name, description, address, city, latitude, longitude,
       pricePerHour, totalSpots, opensAt, closesAt, amenities, parkingType,

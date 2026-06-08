@@ -251,7 +251,7 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
   // ── Availability badge ────────────────────────────────────────
   const spots = parking.availableSpots ?? 0;
   const ab = spots === 0
-    ? { label: 'Full', variant: 'full' as const }
+    ? { label: t('full'), variant: 'full' as const }
     : spots <= 5
     ? { label: t('onlyLeft', { count: spots }), variant: 'limited' as const }
     : { label: t('availableCount', { count: spots }), variant: 'available' as const };
@@ -327,7 +327,7 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
           {/* ── Features ───────────────────────────────────────── */}
           {features.length > 0 && (
             <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Features</Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('features')}</Text>
               <View style={styles.chips}>
                 {features.map((f: string) => (
                   <View key={f} style={[styles.chip, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
@@ -342,7 +342,7 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
           {/* ── Description ────────────────────────────────────── */}
           {parking.description && (
             <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>About</Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('about')}</Text>
               <Text style={[styles.description, { color: colors.textSecondary }]}>{parking.description}</Text>
             </View>
           )}
@@ -365,7 +365,7 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
               {reviews.slice(0, 3).map(r => (
                 <View key={r.id} style={[styles.reviewCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                   <View style={styles.reviewTop}>
-                    <Text style={[styles.reviewerName, { color: colors.text }]}>{r.user?.fullName || 'Driver'}</Text>
+                    <Text style={[styles.reviewerName, { color: colors.text }]}>{r.user?.fullName || t('driverFallback')}</Text>
                     <View style={styles.reviewStars}>
                       {[1,2,3,4,5].map(s => (
                         <Ionicons key={s} name={s <= r.rating ? 'star' : 'star-outline'} size={12} color={Colors.warning} />
@@ -485,7 +485,7 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
                 {/* LONG_TERM summary */}
                 <View style={[styles.summary, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                   <SummaryRow label={t('daysLabel')} value={days > 0 ? `${days}` : '—'} colors={colors} />
-                  <SummaryRow label={t('dailyRate')} value={`${formatPrice(dailyPrice)}/day`} colors={colors} />
+                  <SummaryRow label={t('dailyRate')} value={`${formatPrice(dailyPrice)}/${t('dayUnit')}`} colors={colors} />
                   <View style={[styles.divider, { backgroundColor: colors.border }]} />
                   <SummaryRow label={t('estimatedTotal')} value={formatPrice(longTermTotal)} colors={colors} bold total />
                 </View>
@@ -523,7 +523,7 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
               onPress={() => setPicker(null)}
               style={[styles.doneBar, { borderBottomColor: colors.border }]}
             >
-              <Text style={[styles.doneText, { color: Colors.primary }]}>Done</Text>
+              <Text style={[styles.doneText, { color: Colors.primary }]}>{t('done')}</Text>
             </TouchableOpacity>
           )}
           <DateTimePicker

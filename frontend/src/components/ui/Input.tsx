@@ -15,7 +15,7 @@ interface InputProps extends TextInputProps {
 
 export const Input: React.FC<InputProps> = ({
   label, error, icon, rightIcon, onRightIconPress,
-  containerStyle, secureTextEntry, ...props
+  containerStyle, secureTextEntry, multiline, style, ...props
 }) => {
   const { colors, isDark } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
@@ -30,6 +30,7 @@ export const Input: React.FC<InputProps> = ({
       )}
       <View style={[
         styles.inputWrapper,
+        multiline && styles.multilineWrapper,
         { backgroundColor: colors.surface, borderColor },
         isFocused && styles.focused,
       ]}>
@@ -37,9 +38,15 @@ export const Input: React.FC<InputProps> = ({
           <Ionicons name={icon as any} size={18} color={isFocused ? Colors.primary : colors.textMuted} style={styles.icon} />
         )}
         <TextInput
-          style={[styles.input, { color: colors.text }, Typography.body]}
+          style={[
+            styles.input,
+            multiline ? styles.multilineInput : styles.singleLineInput,
+            { color: colors.text },
+            style,
+          ]}
           placeholderTextColor={colors.textMuted}
           secureTextEntry={isSecure}
+          multiline={multiline}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           {...props}
@@ -71,9 +78,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 52,
   },
+  multilineWrapper: {
+    height: 'auto',
+    minHeight: 96,
+    alignItems: 'flex-start',
+    paddingVertical: 12,
+  },
   focused: { borderWidth: 2 },
   icon: { marginRight: 10 },
-  input: { flex: 1 },
+  input: {
+    flex: 1,
+    ...Typography.body,
+    includeFontPadding: false,
+  },
+  singleLineInput: {
+    height: 50,
+    lineHeight: 20,
+    paddingVertical: 0,
+    textAlignVertical: 'center',
+  },
+  multilineInput: {
+    minHeight: 72,
+    paddingVertical: 0,
+    textAlignVertical: 'top',
+  },
   rightIcon: { padding: 4 },
   error: { ...Typography.caption, color: Colors.error },
 });

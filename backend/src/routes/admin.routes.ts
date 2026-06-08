@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { getUsers, getParkingsAdmin, approveParking, rejectParking, getAdminStats } from '../controllers/admin.controller';
+import { getUsers, updateUserStatus, getParkingsAdmin, approveParking, rejectParking, getAdminStats } from '../controllers/admin.controller';
 import { authenticate, requireRole } from '../middleware/auth.middleware';
 const router = Router();
 router.use(authenticate, requireRole('ADMIN'));
 router.get('/users', getUsers);
+router.patch('/users/:id/status', updateUserStatus);
 router.get('/parkings', getParkingsAdmin);
 router.patch('/parkings/:id/approve', approveParking);
 router.patch('/parkings/:id/reject', rejectParking);

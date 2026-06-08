@@ -12,19 +12,21 @@ import { adminApi } from '../../services/api';
 import { Badge } from '../../components/ui/Badge';
 import { Colors, Typography, Spacing, BorderRadius } from '../../theme/colors';
 import Toast from 'react-native-toast-message';
+import { useTranslation } from 'react-i18next';
 
 type Filter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
 const REJECT_PRESETS = [
-  'Images do not clearly show a parking space.',
-  'Address could not be verified.',
-  'Duplicate listing.',
-  'Insufficient photo quality.',
+  'rejectReasonImages',
+  'rejectReasonAddress',
+  'rejectReasonDuplicate',
+  'rejectReasonMissingInfo',
 ];
 
 export default function AdminParkingsScreen({ navigation }: any) {
   const { colors } = useTheme();
   const { formatPrice } = useCurrency();
+  const { t } = useTranslation();
   const [parkings, setParkings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('PENDING');
@@ -32,6 +34,9 @@ export default function AdminParkingsScreen({ navigation }: any) {
   // Rejection modal state
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectReasonKey, setRejectReasonKey] = useState<string | undefined>();
+  const [previewImages, setPreviewImages] = useState<any[]>([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
 
   useFocusEffect(useCallback(() => { load(); }, []));
 
@@ -45,15 +50,15 @@ export default function AdminParkingsScreen({ navigation }: any) {
   };
 
   const handleApprove = (id: string, name: string) => {
-    Alert.alert('Approve Listing', `"${name}" will go live and appear in search results.`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('approveListing'), t('approveListingConfirm', { name }), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Approve', onPress: async () => {
+        text: t('approve'), onPress: async () => {
           try {
             await adminApi.approveParking(id);
-            Toast.show({ type: 'success', text1: 'Listing approved' });
+            Toast.show({ type: 'success', text1: t('listingApproved') });
             load();
-          } catch { Toast.show({ type: 'error', text1: 'Failed to approve' }); }
+          } catch { Toast.show({ type: 'error', text1: t('failedToApprove') }); }
         },
       },
     ]);
@@ -62,21 +67,48 @@ export default function AdminParkingsScreen({ navigation }: any) {
   const openRejectModal = (id: string) => {
     setRejectTarget(id);
     setRejectReason('');
+    setRejectReasonKey(undefined);
   };
 
   const confirmReject = async () => {
-    if (!rejectTarget) return;
-    try {
-      await adminApi.rejectParking(rejectTarget, rejectReason.trim() || undefined);
-      Toast.show({ type: 'success', text1: 'Listing rejected' });
+      const reason = rejectReason.trim();
+      if (!rejectTarget || !reason) return;
+      try {
+        await adminApi.rejectParking(rejectTarget, reason, rejectReasonKey);
+      Toast.show({ type: 'success', text1: t('listingRejected') });
       setRejectTarget(null);
+      setRejectReason('');
+      setRejectReasonKey(undefined);
       load();
-    } catch {
-      Toast.show({ type: 'error', text1: 'Failed to reject' });
+    } catch (err: any) {
+      Toast.show({ type: 'error', text1: t('failedToReject'), text2: err.message });
     }
   };
 
+  const openImagePreview = (images: any[], index: number) => {
+    setPreviewImages(images);
+    setPreviewIndex(index);
+  };
+
+  const closeImagePreview = () => {
+    setPreviewImages([]);
+    setPreviewIndex(0);
+  };
+
+  const showPreviousImage = () => {
+    setPreviewIndex(i => (i === 0 ? previewImages.length - 1 : i - 1));
+  };
+
+  const showNextImage = () => {
+    setPreviewIndex(i => (i + 1) % previewImages.length);
+  };
+
   const statusVariant: any = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'error' };
+  const statusLabel = (status?: string) => {
+    if (status === 'APPROVED') return t('approvedFilterLabel');
+    if (status === 'REJECTED') return t('rejectedFilterLabel');
+    return t('pendingFilterLabel');
+  };
   const filtered = filter === 'ALL' ? parkings : parkings.filter(p => (p.approvalStatus || 'PENDING') === filter);
 
   const renderItem = ({ item: p }: any) => {
@@ -94,16 +126,16 @@ export default function AdminParkingsScreen({ navigation }: any) {
             </Text>
             <View style={styles.ownerRow}>
               <Ionicons name="person-outline" size={12} color={colors.textMuted} />
-              <Text style={[styles.ownerText, { color: colors.textMuted }]}>{p.owner?.fullName || 'Unknown owner'}</Text>
+              <Text style={[styles.ownerText, { color: colors.textMuted }]}>{p.owner?.fullName || t('unknownOwner')}</Text>
             </View>
           </View>
-          <Badge label={p.approvalStatus || 'PENDING'} variant={statusVariant[p.approvalStatus || 'PENDING']} small />
+          <Badge label={statusLabel(p.approvalStatus)} variant={statusVariant[p.approvalStatus || 'PENDING']} small />
         </View>
 
         {/* Info row */}
         <View style={[styles.infoRow, { borderTopColor: colors.border }]}>
-          <InfoChip icon="cash-outline" text={`${formatPrice(p.pricePerHour)}/hr`} colors={colors} />
-          <InfoChip icon="car-outline" text={`${p.totalSpots} spots`} colors={colors} />
+          <InfoChip icon="cash-outline" text={`${formatPrice(p.pricePerHour)}${t('perHr')}`} colors={colors} />
+          <InfoChip icon="car-outline" text={`${p.totalSpots} ${t('spots')}`} colors={colors} />
           <InfoChip icon="time-outline" text={`${p.opensAt}–${p.closesAt}`} colors={colors} />
         </View>
 
@@ -111,7 +143,7 @@ export default function AdminParkingsScreen({ navigation }: any) {
         {images.length > 0 && (
           <View style={styles.imageSection}>
             <Text style={[styles.imagesLabel, { color: colors.textMuted }]}>
-              {images.length} photo{images.length !== 1 ? 's' : ''} submitted
+              {t('photosSubmitted', { count: images.length })}
             </Text>
             <ScrollView
               horizontal
@@ -119,7 +151,12 @@ export default function AdminParkingsScreen({ navigation }: any) {
               contentContainerStyle={styles.imageRow}
             >
               {images.map((img: any, i: number) => (
-                <View key={i} style={styles.imgWrap}>
+                <TouchableOpacity
+                  key={i}
+                  activeOpacity={0.85}
+                  onPress={() => openImagePreview(images, i)}
+                  style={styles.imgWrap}
+                >
                   <Image
                     source={{ uri: img.imageUrl }}
                     style={styles.img}
@@ -127,10 +164,10 @@ export default function AdminParkingsScreen({ navigation }: any) {
                   />
                   {img.isPrimary && (
                     <View style={styles.primaryBadge}>
-                      <Text style={styles.primaryText}>Cover</Text>
+                      <Text style={styles.primaryText}>{t('cover')}</Text>
                     </View>
                   )}
-                </View>
+                </TouchableOpacity>
               ))}
             </ScrollView>
           </View>
@@ -139,7 +176,7 @@ export default function AdminParkingsScreen({ navigation }: any) {
         {images.length === 0 && isPending && (
           <View style={[styles.noImages, { backgroundColor: colors.surfaceAlt }]}>
             <Ionicons name="image-outline" size={16} color={colors.textMuted} />
-            <Text style={[styles.noImagesText, { color: colors.textMuted }]}>No images submitted</Text>
+            <Text style={[styles.noImagesText, { color: colors.textMuted }]}>{t('noImagesSubmitted')}</Text>
           </View>
         )}
 
@@ -151,14 +188,14 @@ export default function AdminParkingsScreen({ navigation }: any) {
               style={[styles.actionBtn, { backgroundColor: Colors.success + '15' }]}
             >
               <Ionicons name="checkmark-circle-outline" size={16} color={Colors.success} />
-              <Text style={[styles.actionText, { color: Colors.success }]}>Approve</Text>
+              <Text style={[styles.actionText, { color: Colors.success }]}>{t('approve')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => openRejectModal(p.id)}
               style={[styles.actionBtn, { backgroundColor: Colors.error + '15' }]}
             >
               <Ionicons name="close-circle-outline" size={16} color={Colors.error} />
-              <Text style={[styles.actionText, { color: Colors.error }]}>Reject</Text>
+              <Text style={[styles.actionText, { color: Colors.error }]}>{t('reject')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -172,7 +209,7 @@ export default function AdminParkingsScreen({ navigation }: any) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>Parking Listings</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{t('parkingListings')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -184,7 +221,7 @@ export default function AdminParkingsScreen({ navigation }: any) {
             style={[styles.filterChip, filter === f && { backgroundColor: colors.surface }]}
           >
             <Text style={[styles.filterText, { color: filter === f ? colors.text : colors.textMuted }]}>
-              {f === 'ALL' ? 'All' : f.charAt(0) + f.slice(1).toLowerCase()}
+              {f === 'ALL' ? t('allFilterLabel') : f === 'PENDING' ? t('pendingFilterLabel') : f === 'APPROVED' ? t('approvedFilterLabel') : t('rejectedFilterLabel')}
             </Text>
           </TouchableOpacity>
         ))}
@@ -195,7 +232,7 @@ export default function AdminParkingsScreen({ navigation }: any) {
       ) : filtered.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="business-outline" size={56} color={colors.textMuted} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No listings</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>{t('noListings')}</Text>
         </View>
       ) : (
         <FlatList
@@ -205,10 +242,50 @@ export default function AdminParkingsScreen({ navigation }: any) {
           contentContainerStyle={{ padding: Spacing.xl, gap: Spacing.md }}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
-            <Text style={[styles.count, { color: colors.textSecondary }]}>{filtered.length} listing{filtered.length !== 1 ? 's' : ''}</Text>
+            <Text style={[styles.count, { color: colors.textSecondary }]}>{filtered.length} {t('parkingListings')}</Text>
           }
         />
       )}
+
+      {/* Fullscreen image preview */}
+      <Modal visible={previewImages.length > 0} transparent animationType="fade">
+        <TouchableOpacity
+          style={styles.previewOverlay}
+          activeOpacity={1}
+          onPress={closeImagePreview}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.previewContent}>
+            <TouchableOpacity onPress={closeImagePreview} style={styles.previewClose}>
+              <Ionicons name="close" size={24} color="#FFF" />
+            </TouchableOpacity>
+
+            {previewImages.length > 1 && (
+              <Text style={styles.previewCount}>
+                {previewIndex + 1} / {previewImages.length}
+              </Text>
+            )}
+
+            {previewImages[previewIndex]?.imageUrl && (
+              <Image
+                source={{ uri: previewImages[previewIndex].imageUrl }}
+                style={styles.previewImage}
+                resizeMode="contain"
+              />
+            )}
+
+            {previewImages.length > 1 && (
+              <View style={styles.previewNav}>
+                <TouchableOpacity onPress={showPreviousImage} style={styles.previewNavBtn}>
+                  <Ionicons name="chevron-back" size={30} color="#FFF" />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={showNextImage} style={styles.previewNavBtn}>
+                  <Ionicons name="chevron-forward" size={30} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            )}
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Rejection reason modal */}
       <Modal visible={!!rejectTarget} transparent animationType="slide">
@@ -222,9 +299,9 @@ export default function AdminParkingsScreen({ navigation }: any) {
             style={[styles.sheet, { backgroundColor: colors.surface }]}
           >
             <View style={[styles.handle, { backgroundColor: colors.border }]} />
-            <Text style={[styles.sheetTitle, { color: colors.text }]}>Reject Listing</Text>
+            <Text style={[styles.sheetTitle, { color: colors.text }]}>{t('rejectListing')}</Text>
             <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
-              Select a reason or write your own. The owner will see this message.
+              {t('rejectionReasonHelp')}
             </Text>
 
             {/* Preset reasons */}
@@ -232,17 +309,20 @@ export default function AdminParkingsScreen({ navigation }: any) {
               {REJECT_PRESETS.map(preset => (
                 <TouchableOpacity
                   key={preset}
-                  onPress={() => setRejectReason(preset)}
+                  onPress={() => {
+                    setRejectReason(t(preset));
+                    setRejectReasonKey(preset);
+                  }}
                   style={[
                     styles.preset,
                     {
-                      borderColor: rejectReason === preset ? Colors.primary : colors.border,
-                      backgroundColor: rejectReason === preset ? Colors.primary + '10' : colors.surfaceAlt,
+                      borderColor: rejectReasonKey === preset ? Colors.primary : colors.border,
+                      backgroundColor: rejectReasonKey === preset ? Colors.primary + '10' : colors.surfaceAlt,
                     },
                   ]}
                 >
-                  <Text style={[styles.presetText, { color: rejectReason === preset ? Colors.primary : colors.text }]}>
-                    {preset}
+                  <Text style={[styles.presetText, { color: rejectReasonKey === preset ? Colors.primary : colors.text }]}>
+                    {t(preset)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -250,10 +330,13 @@ export default function AdminParkingsScreen({ navigation }: any) {
 
             <TextInput
               style={[styles.reasonInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-              placeholder="Or write a custom reason..."
+              placeholder={t('reasonForRejection')}
               placeholderTextColor={colors.textMuted}
               value={rejectReason}
-              onChangeText={setRejectReason}
+              onChangeText={value => {
+                setRejectReason(value);
+                if (!rejectReasonKey || value !== t(rejectReasonKey)) setRejectReasonKey(undefined);
+              }}
               multiline
               numberOfLines={3}
             />
@@ -263,13 +346,14 @@ export default function AdminParkingsScreen({ navigation }: any) {
                 onPress={() => setRejectTarget(null)}
                 style={[styles.sheetBtn, { backgroundColor: colors.surfaceAlt }]}
               >
-                <Text style={[styles.sheetBtnText, { color: colors.text }]}>Cancel</Text>
+                <Text style={[styles.sheetBtnText, { color: colors.text }]}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={confirmReject}
-                style={[styles.sheetBtn, { backgroundColor: Colors.error }]}
+                disabled={!rejectReason.trim()}
+                style={[styles.sheetBtn, { backgroundColor: rejectReason.trim() ? Colors.error : colors.surfaceAlt }]}
               >
-                <Text style={[styles.sheetBtnText, { color: '#FFF' }]}>Confirm Reject</Text>
+                <Text style={[styles.sheetBtnText, { color: rejectReason.trim() ? '#FFF' : colors.textMuted }]}>{t('confirmReject')}</Text>
               </TouchableOpacity>
             </View>
           </TouchableOpacity>
@@ -319,7 +403,7 @@ const styles = StyleSheet.create({
   imagesLabel: { ...Typography.caption, marginBottom: Spacing.sm },
   imageRow: { gap: Spacing.sm },
   imgWrap: { position: 'relative' },
-  img: { width: 110, height: 80, borderRadius: BorderRadius.md },
+  img: { width: 150, height: 108, borderRadius: BorderRadius.md },
   primaryBadge: {
     position: 'absolute', bottom: 4, left: 4,
     backgroundColor: Colors.primary, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4,
@@ -343,6 +427,23 @@ const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
   emptyTitle: { ...Typography.sectionTitle },
 
+  previewOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+  previewContent: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
+  previewClose: { position: 'absolute', top: 54, right: 22, zIndex: 3, padding: 8 },
+  previewCount: {
+    position: 'absolute', top: 62, alignSelf: 'center', zIndex: 3,
+    color: '#FFF', ...Typography.bodyMedium,
+  },
+  previewImage: { width: '100%', height: '78%' },
+  previewNav: {
+    position: 'absolute', left: 0, right: 0, top: '48%',
+    flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: Spacing.md,
+  },
+  previewNavBtn: {
+    width: 48, height: 48, borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center',
+  },
+
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: BorderRadius.xl, borderTopRightRadius: BorderRadius.xl,
@@ -358,7 +459,7 @@ const styles = StyleSheet.create({
 
   reasonInput: {
     borderWidth: 1, borderRadius: BorderRadius.lg,
-    padding: Spacing.md, ...Typography.body,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, ...Typography.body,
     minHeight: 80, textAlignVertical: 'top', marginBottom: Spacing.lg,
   },
   sheetActions: { flexDirection: 'row', gap: Spacing.md },
