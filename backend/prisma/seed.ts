@@ -8,6 +8,7 @@ async function main() {
 
   await prisma.payment.deleteMany();
   await prisma.reservation.deleteMany();
+  await prisma.notification.deleteMany();
   await prisma.parkingLocation.deleteMany();
 
   const passwordHash = await bcrypt.hash('Password123!', 10);
@@ -24,7 +25,7 @@ async function main() {
     create: { email: 'driver@parkpal.app', passwordHash, fullName: 'Ana Nikolovska', role: UserRole.DRIVER },
   });
 
-  await prisma.user.upsert({
+  const admin = await prisma.user.upsert({
     where: { email: 'admin@parkpal.app' },
     update: {},
     create: { email: 'admin@parkpal.app', passwordHash, fullName: 'Admin User', role: UserRole.ADMIN },
@@ -338,6 +339,40 @@ async function main() {
 
     console.log('✅ Sample reservations created');
   }
+
+  // ─── Admin Notifications ─────────────────────────────────────────────────────
+  const adminNotifications = [
+    {
+      userId: admin.id,
+      title: 'New parking submission',
+      body: 'Private Garage Centar has been submitted for review and is awaiting approval.',
+      type: 'LISTING_PENDING',
+      isRead: false,
+      data: { parkingId: 'private-garage-centar' },
+    },
+    {
+      userId: admin.id,
+      title: 'New user registered',
+      body: 'Stefan Trajkovski (driver2@parkpal.app) has created a new account.',
+      type: 'USER_REGISTERED',
+      isRead: false,
+      data: {},
+    },
+    {
+      userId: admin.id,
+      title: 'Reservation dispute reported',
+      body: 'Ana Nikolovska reported an issue with a recent reservation at Parking Beko.',
+      type: 'DISPUTE_REPORTED',
+      isRead: true,
+      data: {},
+    },
+  ];
+
+  for (const n of adminNotifications) {
+    await prisma.notification.create({ data: n });
+  }
+
+  console.log(`✅ ${adminNotifications.length} admin notifications created`);
 
   console.log('\n🎉 Seed complete!\n');
   console.log('Test accounts (password: Password123!)');

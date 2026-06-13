@@ -418,6 +418,30 @@ async function main() {
   });
 
   if (admin) {
+    await ensureNotification({
+      userId: admin.id,
+      type: 'LISTING_PENDING',
+      title: 'New parking submission',
+      body: `"${pendingParking.name}" has been submitted for review and is awaiting approval.`,
+      isRead: false,
+      data: { demoKey: `admin-listing-pending-${pendingParking.id}`, parkingId: pendingParking.id, parkingName: pendingParking.name },
+    });
+    await ensureNotification({
+      userId: admin.id,
+      type: 'USER_REGISTERED',
+      title: 'New user registered',
+      body: `${driver.fullName} (${driver.email}) has created a new account.`,
+      isRead: false,
+      data: { demoKey: `admin-user-registered-${driver.id}` },
+    });
+    await ensureNotification({
+      userId: admin.id,
+      type: 'DISPUTE_REPORTED',
+      title: 'Reservation dispute reported',
+      body: `${driver.fullName} reported an issue with a recent reservation at ${approvedParking.name}.`,
+      isRead: true,
+      data: { demoKey: `admin-dispute-reported-${approvedParking.id}`, parkingName: approvedParking.name },
+    });
     const existingAction = await prisma.adminAction.findFirst({
       where: {
         adminId: admin.id,
