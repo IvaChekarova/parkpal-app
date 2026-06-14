@@ -180,10 +180,6 @@ export default function SearchResultsScreen({ route, navigation }: any) {
           <Text style={[styles.sheetTitle, { color: colors.text }]}>
             {loading ? t('searching') : t(parkings.length === 1 ? 'parkingsFound_one' : 'parkingsFound_other', { count: parkings.length })}
           </Text>
-          <TouchableOpacity style={[styles.filterBtn, { borderColor: colors.border }]}>
-            <Ionicons name="options-outline" size={16} color={colors.text} />
-            <Text style={[styles.filterText, { color: colors.text }]}>{t('filter')}</Text>
-          </TouchableOpacity>
         </View>
 
         {loading ? (
@@ -228,8 +224,6 @@ const styles = StyleSheet.create({
   handle: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginTop: Spacing.md, marginBottom: Spacing.sm },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md },
   sheetTitle: { ...Typography.sectionTitle },
-  filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: BorderRadius.full, borderWidth: 1 },
-  filterText: { ...Typography.caption },
   empty: { alignItems: 'center', paddingTop: 40, gap: Spacing.md },
   emptyTitle: { ...Typography.sectionTitle },
   emptyText: { ...Typography.body, textAlign: 'center' },

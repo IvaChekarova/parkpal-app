@@ -12,12 +12,29 @@ export const iotState = {
   lastEvent:           null as 'ENTRY' | 'EXIT' | null,
   updatedAt:           new Date(),
   vehicleWaitingEntry: false, // set when Arduino sends ENTRY_WAITING
+  vehicleWaitingEntrySince: null as Date | null,
   vehicleWaitingExit:  false, // set when Arduino sends EXIT_WAITING
+  vehicleWaitingExitSince: null as Date | null,
   serialConnected:     false,
 };
 
 // Module-level reference so controllers can write back to Arduino
 let serialRef: InstanceType<typeof SerialPort> | null = null;
+let pendingAck: {
+  expected: string;
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+} | null = null;
+
+function clearPendingAck(error?: Error) {
+  if (!pendingAck) return;
+  clearTimeout(pendingAck.timer);
+  const current = pendingAck;
+  pendingAck = null;
+  if (error) current.reject(error);
+  else current.resolve();
+}
 
 // ── Write to Arduino ──────────────────────────────────────────────────────────
 // Called by controllers to open gates. Safe when serial is not connected.
@@ -29,6 +46,52 @@ export function sendToArduino(message: string): void {
   serialRef.write(`${message}\n`, (err) => {
     if (err) console.warn(`[Arduino] Write error: ${err.message}`);
     else     console.log(`[Arduino] → Sent: "${message}"`);
+  });
+}
+
+// Used by validated gate endpoints where a missing/failed serial connection
+// must prevent the reservation from being marked as entered.
+export function sendToArduinoRequired(message: string, expectedAck?: string, timeoutMs = 5000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (!serialRef || !serialRef.isOpen) {
+      reject(new Error('Arduino is not connected'));
+      return;
+    }
+    if (expectedAck && pendingAck) {
+      reject(new Error('Another Arduino command is still awaiting confirmation'));
+      return;
+    }
+
+    if (expectedAck) {
+      pendingAck = {
+        expected: expectedAck.toUpperCase(),
+        resolve,
+        reject,
+        timer: setTimeout(() => {
+          clearPendingAck(new Error(`Arduino did not confirm ${message}`));
+        }, timeoutMs),
+      };
+    }
+
+    serialRef.write(`${message}\n`, err => {
+      if (err) {
+        console.warn(`[Arduino] Write error: ${err.message}`);
+        if (expectedAck) clearPendingAck(err);
+        reject(err);
+        return;
+      }
+
+      serialRef!.drain(drainError => {
+        if (drainError) {
+          console.warn(`[Arduino] Drain error: ${drainError.message}`);
+          if (expectedAck) clearPendingAck(drainError);
+          reject(drainError);
+          return;
+        }
+        console.log(`[Arduino] → Sent: "${message}"`);
+        if (!expectedAck) resolve();
+      });
+    });
   });
 }
 
@@ -115,18 +178,48 @@ export async function initArduinoService(): Promise<void> {
     parser.on('data', (line: string) => {
       const msg = line.trim().toUpperCase();
 
-      if (msg === 'ENTRY_WAITING') {
-        // Vehicle held at entry sensor for 4 s — backend now waits for QR scan
+      if (pendingAck && msg === pendingAck.expected) {
+        console.log(`[Arduino] ← Confirmed: "${msg}"`);
+        clearPendingAck();
+
+      } else if (msg === 'ENTRY_WAITING') {
+        // Arduino sends this only after 4 continuous seconds of detection.
         iotState.vehicleWaitingEntry = true;
-        console.log('[Arduino] Vehicle waiting at entry gate — awaiting QR scan');
+        iotState.vehicleWaitingEntrySince = new Date();
+        console.log('[Arduino] Vehicle waiting at entry');
+
+      } else if (msg === 'ENTRY_CLEAR') {
+        iotState.vehicleWaitingEntry = false;
+        iotState.vehicleWaitingEntrySince = null;
+        console.log('[Arduino] Entry sensor clear');
+
+      } else if (msg === 'ENTRY_GATE_REJECTED') {
+        clearPendingAck(new Error('Arduino rejected OPEN_ENTRY because no vehicle is at the entry sensor'));
+        console.warn('[Arduino] Entry gate command rejected — entry sensor is clear');
+
+      } else if (msg === 'ENTRY_GATE_CLOSED') {
+        console.log('[Arduino] Entry gate closed');
+
+      } else if (msg === 'EXIT_GATE_REJECTED') {
+        clearPendingAck(new Error('Arduino rejected OPEN_EXIT because no vehicle is at the exit sensor'));
+        console.warn('[Arduino] Exit gate command rejected — exit sensor is clear');
+
+      } else if (msg === 'EXIT_GATE_CLOSED') {
+        console.log('[Arduino] Exit gate closed');
+
+      } else if (msg === 'EXIT_CLEAR') {
+        iotState.vehicleWaitingExit = false;
+        iotState.vehicleWaitingExitSince = null;
+        console.log('[Arduino] Exit sensor clear');
+
+      } else if (msg === 'PARKPAL_READY') {
+        console.log('[Arduino] ParkPal gate controller ready');
 
       } else if (msg === 'EXIT_WAITING') {
-        // Vehicle held at exit sensor for 4 s — auto-confirm and open
+        // Arduino sends this only after 4 continuous seconds of detection.
         iotState.vehicleWaitingExit = true;
-        console.log('[Arduino] Vehicle waiting at exit gate — auto-confirming exit');
-        sendToArduino('OPEN_EXIT');
-        handleIotEvent('EXIT');
-        iotState.vehicleWaitingExit = false;
+        iotState.vehicleWaitingExitSince = new Date();
+        console.log('[Arduino] Vehicle waiting at exit');
 
       } else if (msg === 'ENTRY' || msg === 'EXIT') {
         // Legacy messages still supported (useful in Serial Monitor tests)
@@ -139,11 +232,13 @@ export async function initArduinoService(): Promise<void> {
 
     serial.on('error', (err: Error) => {
       console.warn(`[Arduino] Serial error: ${err.message}`);
+      clearPendingAck(err);
       serialRef = null;
       iotState.serialConnected = false;
     });
 
     serial.on('close', () => {
+      clearPendingAck(new Error('Arduino serial port closed'));
       serialRef = null;
       iotState.serialConnected = false;
       console.warn('[Arduino] Serial port closed');

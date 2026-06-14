@@ -42,6 +42,7 @@ app.use('/payments', paymentRoutes);
 app.use('/owner', ownerRoutes);
 app.use('/admin', adminRoutes);
 app.use('/iot', iotRoutes);
+app.use('/api/iot', iotRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/reviews', reviewRoutes);
 

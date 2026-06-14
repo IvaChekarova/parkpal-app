@@ -63,10 +63,18 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
   const handleOpenGate = async () => {
     setGateLoading(true);
     try {
-      const { data } = await iotApi.verifyTicket(reservation.ticketCode);
-      Toast.show({ type: 'success', text1: 'Gate opening!', text2: data.message });
+      const isExit = reservation.status === 'ACTIVE';
+      const { data } = isExit
+        ? await iotApi.openExitGate(reservation.ticketCode)
+        : await iotApi.openEntryGate(reservation.ticketCode);
+      Toast.show({
+        type: 'success',
+        text1: isExit ? t('exitGateOpened') : t('gateOpened'),
+        text2: data.message,
+      });
+      navigation.goBack();
     } catch (err: any) {
-      Toast.show({ type: 'error', text1: 'Gate not opened', text2: err.message });
+      Toast.show({ type: 'error', text1: t('gateNotOpened'), text2: err.message });
     } finally {
       setGateLoading(false);
     }
@@ -239,9 +247,17 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
             <Text style={[styles.mapBtnText, { color: Colors.primary }]}>{t('viewOnMap')}</Text>
           </TouchableOpacity>
 
-          {(reservation.status === 'UPCOMING' || reservation.status === 'ACTIVE') && (
+          {reservation.status === 'UPCOMING' && (
             <Button
-              title={gateLoading ? '...' : '🚗  Open Entry Gate'}
+              title={gateLoading ? t('openingGate') : t('openEntryGate')}
+              onPress={handleOpenGate}
+              loading={gateLoading}
+            />
+          )}
+
+          {reservation.status === 'ACTIVE' && (
+            <Button
+              title={gateLoading ? t('openingGate') : t('openExitGate')}
               onPress={handleOpenGate}
               loading={gateLoading}
             />

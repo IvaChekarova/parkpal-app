@@ -21,16 +21,11 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function getAvailableSpots(parking: any, reservations: any[]): number {
-  const now = new Date();
-  const activeCount = reservations.filter(r =>
-    r.parkingLocationId === parking.id &&
-    (r.status === 'UPCOMING' || r.status === 'ACTIVE') &&
-    new Date(r.startTime) <= now &&
-    new Date(r.endTime) >= now
-  ).length;
-  const base = parking.availableSpots ?? parking.totalSpots;
-  return Math.max(0, base - activeCount);
+function getPhysicalAvailableSpots(parking: any): number {
+  return Math.max(0, Math.min(
+    parking.totalSpots,
+    parking.availableSpots ?? parking.totalSpots,
+  ));
 }
 
 function getAvailabilityStatus(available: number): 'FULL' | 'LIMITED' | 'AVAILABLE' {
@@ -44,8 +39,8 @@ function calcAverageRating(reviews: { rating: number }[]): number | null {
   return Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10;
 }
 
-function formatParking(p: any, reservations: any[], distanceKm?: number) {
-  const availableSpots = getAvailableSpots(p, reservations);
+function formatParking(p: any, distanceKm?: number, availableOverride?: number) {
+  const availableSpots = availableOverride ?? getPhysicalAvailableSpots(p);
   const result: any = {
     ...p,
     availableSpots,
@@ -63,12 +58,7 @@ export const getParkings = async (req: Request, res: Response) => {
       select: PARKING_SELECT,
     });
 
-    const activeReservations = await prisma.reservation.findMany({
-      where: { status: { in: ['UPCOMING', 'ACTIVE'] } },
-      select: { parkingLocationId: true, startTime: true, endTime: true, status: true },
-    });
-
-    return res.json(parkings.map(p => formatParking(p, activeReservations)));
+    return res.json(parkings.map(p => formatParking(p)));
   } catch (error) {
     throw new AppError('Failed to get parkings', 500);
   }
@@ -87,13 +77,8 @@ export const getNearbyParkings = async (req: Request, res: Response) => {
       select: PARKING_SELECT,
     });
 
-    const activeReservations = await prisma.reservation.findMany({
-      where: { status: { in: ['UPCOMING', 'ACTIVE'] } },
-      select: { parkingLocationId: true, startTime: true, endTime: true, status: true },
-    });
-
     const result = parkings.map(p =>
-      formatParking(p, activeReservations, haversineKm(userLat, userLng, p.latitude, p.longitude))
+      formatParking(p, haversineKm(userLat, userLng, p.latitude, p.longitude))
     );
 
     result.sort((a, b) => a.distanceKm - b.distanceKm);
@@ -123,15 +108,19 @@ export const searchParkings = async (req: Request, res: Response) => {
 
     const parkings = await prisma.parkingLocation.findMany({ where, select: PARKING_SELECT });
 
-    let filtered = parkings;
+    let scheduledAvailability: Record<string, number> | null = null;
     if (startTime && endTime) {
       const start = new Date(startTime as string);
       const end = new Date(endTime as string);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+        return res.status(400).json({ message: 'Invalid search time range' });
+      }
 
       const conflictingReservations = await prisma.reservation.findMany({
         where: {
-          status: { in: ['UPCOMING', 'ACTIVE'] },
-          OR: [{ startTime: { lte: end }, endTime: { gte: start } }],
+          status: { in: ['PENDING', 'UPCOMING', 'ACTIVE'] },
+          startTime: { lt: end },
+          endTime: { gt: start },
         },
         select: { parkingLocationId: true },
       });
@@ -141,23 +130,19 @@ export const searchParkings = async (req: Request, res: Response) => {
         return acc;
       }, {});
 
-      filtered = parkings.filter(p => {
-        const base = (p as any).availableSpots ?? p.totalSpots;
-        return base - (conflictCounts[p.id] || 0) > 0;
-      });
+      scheduledAvailability = Object.fromEntries(
+        parkings.map(p => [p.id, Math.max(0, p.totalSpots - (conflictCounts[p.id] || 0))]),
+      );
     }
 
-    const activeReservations = await prisma.reservation.findMany({
-      where: { status: { in: ['UPCOMING', 'ACTIVE'] } },
-      select: { parkingLocationId: true, startTime: true, endTime: true, status: true },
-    });
-
-    let result = filtered.map(p => {
-      const distKm = (lat && lng)
-        ? haversineKm(parseFloat(lat as string), parseFloat(lng as string), p.latitude, p.longitude)
-        : undefined;
-      return formatParking(p, activeReservations, distKm);
-    });
+    let result = parkings
+      .filter(p => !scheduledAvailability || scheduledAvailability[p.id] > 0)
+      .map(p => {
+        const distKm = (lat && lng)
+          ? haversineKm(parseFloat(lat as string), parseFloat(lng as string), p.latitude, p.longitude)
+          : undefined;
+        return formatParking(p, distKm, scheduledAvailability?.[p.id]);
+      });
 
     if (lat && lng) result.sort((a, b) => a.distanceKm - b.distanceKm);
 
@@ -180,12 +165,7 @@ export const getParkingById = async (req: Request, res: Response) => {
 
     if (!parking) return res.status(404).json({ message: 'Parking not found' });
 
-    const activeReservations = await prisma.reservation.findMany({
-      where: { parkingLocationId: id, status: { in: ['UPCOMING', 'ACTIVE'] } },
-      select: { parkingLocationId: true, startTime: true, endTime: true, status: true },
-    });
-
-    return res.json(formatParking(parking, activeReservations));
+    return res.json(formatParking(parking));
   } catch (error) {
     throw new AppError('Failed to get parking', 500);
   }

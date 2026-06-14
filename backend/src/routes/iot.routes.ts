@@ -3,7 +3,9 @@ import {
   openGate, simulateEntry, simulateExit, simulateAvailability,
   getParkingStatus, arduinoSimulateEntry, arduinoSimulateExit,
   getIotStatus, verifyTicket, simulateValidTicket, openEntryManual, openExitManual,
+  openEntryGate, openExitGate,
 } from '../controllers/iot.controller';
+import { authenticate } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -20,9 +22,11 @@ router.post('/simulate-exit',           arduinoSimulateExit);
 
 // ── Hardware gate flow ────────────────────────────────────────────────────────
 router.get( '/status',                  getIotStatus);           // full Arduino state
-router.get( '/verify-ticket/:ticketCode', verifyTicket);         // QR scan → gate open
-router.post('/simulate-valid-ticket',   simulateValidTicket);    // test without phone/QR
-router.post('/open-entry',              openEntryManual);        // manual entry
+router.get( '/verify-ticket/:ticketCode', verifyTicket);         // validation only
+router.post('/open-entry-gate', authenticate, openEntryGate);    // only physical entry path
+router.post('/open-exit-gate', authenticate, openExitGate);      // only physical exit path
+router.post('/simulate-valid-ticket',   simulateValidTicket);    // disabled legacy route
+router.post('/open-entry',              openEntryManual);        // disabled legacy route
 router.post('/open-exit',               openExitManual);         // manual exit
 
 export default router;

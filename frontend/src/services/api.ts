@@ -1,9 +1,8 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const BASE_URL = __DEV__
-  ? 'http://localhost:3000'
-  : 'https://api.parkpal.app';
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL
+  ?? (__DEV__ ? 'http://localhost:3000' : 'https://api.parkpal.app');
 
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -99,6 +98,8 @@ export const iotApi = {
     api.post('/iot/exit', { reservationId }),
   checkAvailability: (parkingId: string) =>
     api.post('/iot/simulate-availability', { parkingId }),
-  verifyTicket: (ticketCode: string) =>
-    api.get(`/iot/verify-ticket/${ticketCode}`),
+  openEntryGate: (ticketCode: string) =>
+    api.post('/api/iot/open-entry-gate', { ticketCode }),
+  openExitGate: (ticketCode: string) =>
+    api.post('/api/iot/open-exit-gate', { ticketCode }),
 };

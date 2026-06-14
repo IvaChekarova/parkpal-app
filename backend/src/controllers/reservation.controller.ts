@@ -84,7 +84,8 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
       where: {
         parkingLocationId,
         status: { in: ['PENDING', 'UPCOMING', 'ACTIVE'] },
-        OR: [{ startTime: { lt: end }, endTime: { gt: start } }],
+        startTime: { lt: end },
+        endTime: { gt: start },
       },
     });
     if (conflicts >= parking.totalSpots) {
@@ -95,7 +96,8 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
       where: {
         userId, reservationType,
         status: { in: ['PENDING', 'UPCOMING', 'ACTIVE'] },
-        OR: [{ startTime: { lt: end }, endTime: { gt: start } }],
+        startTime: { lt: end },
+        endTime: { gt: start },
       },
     });
     if (userConflict > 0) {

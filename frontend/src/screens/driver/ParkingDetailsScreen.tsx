@@ -47,6 +47,13 @@ function timeAt(h: number, m = 0): Date {
   return d;
 }
 
+function nextQuarterHour(from = new Date()): Date {
+  const result = new Date(from);
+  result.setSeconds(0, 0);
+  result.setMinutes(Math.ceil((result.getMinutes() + 1) / 15) * 15);
+  return result;
+}
+
 export default function ParkingDetailsScreen({ route, navigation }: any) {
   const { parking: initialParking } = route.params;
   const { colors, isDark } = useTheme();
@@ -227,8 +234,8 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
   // ── Picker helpers ────────────────────────────────────────────
   const pickerValue = (): Date => {
     if (picker === 'date') return date;
-    if (picker === 'startTime') return startTime;
-    if (picker === 'endTime') return endTime;
+    if (picker === 'startTime') return combineDateAndTime(date, startTime);
+    if (picker === 'endTime') return combineDateAndTime(date, endTime);
     if (picker === 'fromDate') return fromDate;
     if (picker === 'toDate') return toDate;
     return new Date();
@@ -262,7 +269,24 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
 
   const onPickerChange = (_: any, selected?: Date) => {
     if (!selected) { setPicker(null); return; }
-    if (picker === 'date') setDate(selected);
+    if (picker === 'date') {
+      setDate(selected);
+
+      const selectedDay = new Date(selected);
+      selectedDay.setHours(0, 0, 0, 0);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      if (selectedDay.getTime() === today.getTime()) {
+        const nextStart = nextQuarterHour();
+        const currentStart = combineDateAndTime(selected, startTime);
+        if (currentStart <= nextStart) {
+          const nextEnd = new Date(nextStart.getTime() + 30 * 60 * 1000);
+          setStartTime(nextStart);
+          setEndTime(nextEnd);
+        }
+      }
+    }
     else if (picker === 'startTime') setStartTime(snapTo15(selected));
     else if (picker === 'endTime') setEndTime(snapTo15(selected));
     else if (picker === 'fromDate') setFromDate(selected);
