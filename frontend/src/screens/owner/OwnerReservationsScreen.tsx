@@ -10,13 +10,16 @@ import { ownerApi } from '../../services/api';
 import { Badge } from '../../components/ui/Badge';
 import { Colors, Typography, Spacing, BorderRadius } from '../../theme/colors';
 import { useTranslation } from 'react-i18next';
+import Toast from 'react-native-toast-message';
 
-export default function OwnerReservationsScreen({ navigation }: any) {
+export default function OwnerReservationsScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const { formatPrice } = useCurrency();
   const { t } = useTranslation();
+  const selectedReservationId = route.params?.reservationId;
   const [reservations, setReservations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actingId, setActingId] = useState<string | null>(null);
 
   useFocusEffect(useCallback(() => { load(); }, []));
 
@@ -29,11 +32,41 @@ export default function OwnerReservationsScreen({ navigation }: any) {
     finally { setLoading(false); }
   };
 
-  const statusVariant: any = { UPCOMING: 'info', ACTIVE: 'success', COMPLETED: 'success', CANCELLED: 'error' };
-  const statusLabel: any = { UPCOMING: t('upcoming'), ACTIVE: t('active'), COMPLETED: t('completed'), CANCELLED: t('cancelled') };
+  const handleApprove = async (id: string) => {
+    setActingId(id);
+    try {
+      await ownerApi.approveReservation(id);
+      Toast.show({ type: 'success', text1: t('reservationApprovedToast') });
+      await load();
+    } catch (err: any) {
+      Toast.show({ type: 'error', text1: t('actionFailed'), text2: err.message });
+    } finally { setActingId(null); }
+  };
 
-  const renderItem = ({ item: r }: any) => (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+  const handleReject = async (id: string) => {
+    setActingId(id);
+    try {
+      await ownerApi.rejectReservation(id);
+      Toast.show({ type: 'success', text1: t('reservationRejectedToast') });
+      await load();
+    } catch (err: any) {
+      Toast.show({ type: 'error', text1: t('actionFailed'), text2: err.message });
+    } finally { setActingId(null); }
+  };
+
+  const statusVariant: any = { PENDING: 'warning', UPCOMING: 'info', ACTIVE: 'success', COMPLETED: 'success', CANCELLED: 'error' };
+  const statusLabel: any = { PENDING: t('pendingApproval'), UPCOMING: t('upcoming'), ACTIVE: t('active'), COMPLETED: t('completed'), CANCELLED: t('cancelled') };
+
+  const renderItem = ({ item: r }: any) => {
+    const isSelected = r.id === selectedReservationId;
+    return (
+    <View style={[
+      styles.card,
+      {
+        backgroundColor: isSelected ? Colors.primary + '08' : colors.surface,
+        borderColor: isSelected ? Colors.primary : colors.border,
+      },
+    ]}>
       <View style={styles.cardTop}>
         <View style={styles.userInfo}>
           <View style={[styles.avatar, { backgroundColor: Colors.primary + '20' }]}>
@@ -46,7 +79,7 @@ export default function OwnerReservationsScreen({ navigation }: any) {
             <Text style={[styles.parkingName, { color: colors.textSecondary }]}>{r.parkingLocation?.name}</Text>
           </View>
         </View>
-        <Badge label={statusLabel[r.status] ?? r.status} variant={statusVariant[r.status] || 'info'} size="sm" />
+        <Badge label={statusLabel[r.status] ?? r.status} variant={statusVariant[r.status] || 'info'} small />
       </View>
 
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -65,9 +98,49 @@ export default function OwnerReservationsScreen({ navigation }: any) {
         <View style={[styles.detailRow, styles.priceRow]}>
           <Text style={[styles.price, { color: Colors.primary }]}>{formatPrice(r.totalPrice)}</Text>
         </View>
+        {r.status === 'PENDING' && r.payment?.cardLast4 && (
+          <View style={styles.detailRow}>
+            <Ionicons name="card-outline" size={13} color={colors.textMuted} />
+            <Text style={[styles.detailText, { color: colors.textSecondary }]}>
+              {t('cardToCharge')}: {r.payment.cardBrand || t('card')} •••• {r.payment.cardLast4}
+            </Text>
+          </View>
+        )}
       </View>
+
+      {r.status === 'PENDING' && (
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: Colors.error + '15', borderColor: Colors.error + '40' }]}
+            onPress={() => handleReject(r.id)}
+            disabled={actingId === r.id}
+          >
+            <Ionicons name="close" size={15} color={Colors.error} />
+            <Text style={[styles.actionText, { color: Colors.error }]}>{t('decline')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, { backgroundColor: Colors.success + '15', borderColor: Colors.success + '40' }]}
+            onPress={() => handleApprove(r.id)}
+            disabled={actingId === r.id}
+          >
+            {actingId === r.id ? (
+              <ActivityIndicator size="small" color={Colors.success} />
+            ) : (
+              <>
+                <Ionicons name="checkmark" size={15} color={Colors.success} />
+                <Text style={[styles.actionText, { color: Colors.success }]}>{t('approve')}</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
-  );
+    );
+  };
+
+  const orderedReservations = selectedReservationId
+    ? [...reservations].sort((a, b) => Number(b.id === selectedReservationId) - Number(a.id === selectedReservationId))
+    : reservations;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -81,7 +154,7 @@ export default function OwnerReservationsScreen({ navigation }: any) {
 
       {loading ? (
         <ActivityIndicator color={Colors.primary} style={{ marginTop: 60 }} />
-      ) : reservations.length === 0 ? (
+      ) : orderedReservations.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="receipt-outline" size={56} color={colors.textMuted} />
           <Text style={[styles.emptyTitle, { color: colors.text }]}>{t('noOwnerReservations')}</Text>
@@ -89,7 +162,7 @@ export default function OwnerReservationsScreen({ navigation }: any) {
         </View>
       ) : (
         <FlatList
-          data={reservations}
+          data={orderedReservations}
           keyExtractor={item => item.id}
           renderItem={renderItem}
           contentContainerStyle={{ padding: Spacing.xl, gap: Spacing.md }}
@@ -117,6 +190,9 @@ const styles = StyleSheet.create({
   detailText: { ...Typography.caption },
   priceRow: { justifyContent: 'space-between', marginTop: Spacing.sm },
   price: { ...Typography.bodyMedium },
+  actions: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md },
+  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: BorderRadius.md, borderWidth: 1 },
+  actionText: { ...Typography.captionMedium },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xxxl, gap: Spacing.md },
   emptyTitle: { ...Typography.sectionTitle },
   emptyText: { ...Typography.body, textAlign: 'center' },

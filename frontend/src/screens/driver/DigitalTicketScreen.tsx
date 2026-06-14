@@ -14,6 +14,7 @@ import Toast from 'react-native-toast-message';
 import { useTranslation } from 'react-i18next';
 
 const STATUS_BADGE: Record<string, { label: string; variant: any }> = {
+  PENDING:   { label: 'pendingApproval', variant: 'warning' },
   UPCOMING:  { label: 'upcoming',  variant: 'info'    },
   ACTIVE:    { label: 'active',    variant: 'success' },
   COMPLETED: { label: 'completed', variant: 'default' },
@@ -40,7 +41,9 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
   // ── Cancellation eligibility ──────────────────────────────────
   const minNoticeMs = isLongTerm ? 24 * 60 * 60 * 1000 : 30 * 60 * 1000;
   const cancellationDeadline = new Date(start.getTime() - minNoticeMs);
-  const canCancel = reservation.status === 'UPCOMING' && Date.now() < cancellationDeadline.getTime();
+  const isPending = reservation.status === 'PENDING';
+  // A pending request can always be withdrawn (no payment taken yet)
+  const canCancel = isPending || (reservation.status === 'UPCOMING' && Date.now() < cancellationDeadline.getTime());
 
   const deadlineLabel = isLongTerm
     ? format(cancellationDeadline, 'dd MMM yyyy, HH:mm')
@@ -71,17 +74,21 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
 
   const handleCancel = () => {
     Alert.alert(
-      t('cancelReservation'),
-      t('cancelConfirmRefund'),
+      isPending ? t('withdrawRequest') : t('cancelReservation'),
+      isPending ? t('withdrawRequestConfirm') : t('cancelConfirmRefund'),
       [
         { text: t('keepReservation'), style: 'cancel' },
         {
-          text: t('cancelReservation'),
+          text: isPending ? t('withdraw') : t('cancelReservation'),
           style: 'destructive',
           onPress: async () => {
             try {
               await reservationApi.cancel(reservation.id);
-              Toast.show({ type: 'success', text1: t('reservationCancelled'), text2: t('refundInitiated') });
+              Toast.show({
+                type: 'success',
+                text1: isPending ? t('requestWithdrawn') : t('reservationCancelled'),
+                text2: isPending ? t('notCharged') : t('refundInitiated'),
+              });
               navigation.goBack();
             } catch (err: any) {
               Toast.show({ type: 'error', text1: t('cancellationFailed'), text2: err.message });
@@ -159,26 +166,38 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
             <View style={[styles.semiCircleRight, { backgroundColor: colors.background }]} />
           </View>
 
-          {/* QR code */}
-          <View style={styles.qrContainer}>
-            <View style={[styles.qrWrapper, { backgroundColor: '#FFFFFF' }]}>
-              <QRCode
-                value={qrValue || reservation.ticketCode}
-                size={200}
-                backgroundColor="#FFFFFF"
-                color="#000000"
-              />
+          {/* QR code — hidden while awaiting owner approval */}
+          {isPending ? (
+            <View style={styles.qrContainer}>
+              <View style={[styles.pendingBox, { backgroundColor: Colors.warning + '15', borderColor: Colors.warning + '40' }]}>
+                <Ionicons name="hourglass-outline" size={36} color={Colors.warning} />
+                <Text style={[styles.pendingTitle, { color: colors.text }]}>{t('awaitingApprovalTitle')}</Text>
+                <Text style={[styles.pendingBody, { color: colors.textSecondary }]}>{t('awaitingApprovalBody')}</Text>
+              </View>
             </View>
-            <Text style={[styles.scanText, { color: colors.textSecondary }]}>
-              {t('showQrAtEntrance')}
-            </Text>
-          </View>
+          ) : (
+            <View style={styles.qrContainer}>
+              <View style={[styles.qrWrapper, { backgroundColor: '#FFFFFF' }]}>
+                <QRCode
+                  value={qrValue || reservation.ticketCode}
+                  size={200}
+                  backgroundColor="#FFFFFF"
+                  color="#000000"
+                />
+              </View>
+              <Text style={[styles.scanText, { color: colors.textSecondary }]}>
+                {t('showQrAtEntrance')}
+              </Text>
+            </View>
+          )}
 
           {/* Ticket code */}
-          <View style={[styles.codeBox, { backgroundColor: colors.surfaceAlt }]}>
-            <Text style={[styles.codeLabel, { color: colors.textMuted }]}>{t('reservationCode')}</Text>
-            <Text style={[styles.code, { color: colors.text }]}>{reservation.ticketCode}</Text>
-          </View>
+          {!isPending && (
+            <View style={[styles.codeBox, { backgroundColor: colors.surfaceAlt }]}>
+              <Text style={[styles.codeLabel, { color: colors.textMuted }]}>{t('reservationCode')}</Text>
+              <Text style={[styles.code, { color: colors.text }]}>{reservation.ticketCode}</Text>
+            </View>
+          )}
 
           {/* Detail grid */}
           <View style={styles.detailGrid}>
@@ -265,6 +284,9 @@ const styles = StyleSheet.create({
   qrContainer: { alignItems: 'center', paddingHorizontal: Spacing.xl, paddingVertical: Spacing.xl },
   qrWrapper: { padding: 16, borderRadius: BorderRadius.lg },
   scanText: { ...Typography.caption, textAlign: 'center', marginTop: Spacing.md },
+  pendingBox: { alignItems: 'center', gap: Spacing.sm, padding: Spacing.xl, borderRadius: BorderRadius.lg, borderWidth: 1, width: '100%' },
+  pendingTitle: { ...Typography.cardTitle, textAlign: 'center' },
+  pendingBody: { ...Typography.caption, textAlign: 'center' },
   codeBox: { marginHorizontal: Spacing.xl, padding: Spacing.md, borderRadius: BorderRadius.md, alignItems: 'center', marginBottom: Spacing.lg },
   codeLabel: { ...Typography.caption, marginBottom: 4 },
   code: { fontSize: 22, fontWeight: '800', letterSpacing: 4 },

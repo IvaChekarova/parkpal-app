@@ -197,6 +197,106 @@ export const getOwnerReservations = async (req: AuthRequest, res: Response) => {
   }
 };
 
+// Owner approves a PENDING long-term reservation — charges the card now.
+export const approveReservation = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const reservation = await prisma.reservation.findUnique({
+      where: { id },
+      include: { parkingLocation: { select: { name: true, ownerId: true } }, payment: true },
+    });
+
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' });
+    if (reservation.parkingLocation.ownerId !== req.user!.id && req.user!.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    if (reservation.status !== 'PENDING') {
+      return res.status(400).json({ message: 'This reservation is no longer awaiting approval.' });
+    }
+
+    const transactionReference = `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    // Charge now (simulated) and confirm. The card was chosen at request time and
+    // stored on the PENDING payment intent — flip it to PAID. Fall back to creating
+    // one if an older pending reservation has no payment record.
+    await prisma.$transaction([
+      prisma.reservation.update({ where: { id }, data: { status: 'UPCOMING' } }),
+      reservation.payment
+        ? prisma.payment.update({
+            where: { reservationId: id },
+            data: { paymentStatus: 'PAID', paidAt: new Date() },
+          })
+        : prisma.payment.create({
+            data: {
+              reservationId: id,
+              userId: reservation.userId,
+              amount: reservation.totalPrice,
+              currency: 'EUR',
+              paymentMethod: 'CARD',
+              paymentStatus: 'PAID',
+              transactionReference,
+              paidAt: new Date(),
+            },
+          }),
+    ]);
+
+    const pName = reservation.parkingLocation.name;
+    createNotification({ userId: reservation.userId, reservationId: id, parkingName: pName, title: 'Reservation approved', body: `Your long-term reservation at ${pName} was approved and confirmed.`, type: 'RESERVATION_CONFIRMED' });
+    createNotification({ userId: reservation.userId, reservationId: id, amount: `€${reservation.totalPrice.toFixed(2)}`, title: 'Payment successful', body: `Your payment of €${reservation.totalPrice.toFixed(2)} was successful.`, type: 'PAYMENT_SUCCESSFUL' });
+    createNotification({ userId: reservation.userId, reservationId: id, parkingName: pName, title: 'Ticket ready', body: `Your QR ticket for ${pName} is ready to use.`, type: 'QR_TICKET_READY' });
+    createNotification({
+      userId: reservation.parkingLocation.ownerId!,
+      reservationId: id,
+      parkingName: pName,
+      amount: `€${reservation.totalPrice.toFixed(2)}`,
+      title: 'Payment received',
+      body: `You received €${reservation.totalPrice.toFixed(2)} from a reservation at "${pName}".`,
+      type: 'PAYMENT_RECEIVED',
+    });
+
+    return res.json({ message: 'Reservation approved' });
+  } catch (error) {
+    throw new AppError('Failed to approve reservation', 500);
+  }
+};
+
+// Owner rejects a PENDING long-term reservation — no charge was made.
+export const rejectReservation = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const reservation = await prisma.reservation.findUnique({
+      where: { id },
+      include: { parkingLocation: { select: { name: true, ownerId: true } } },
+    });
+
+    if (!reservation) return res.status(404).json({ message: 'Reservation not found' });
+    if (reservation.parkingLocation.ownerId !== req.user!.id && req.user!.role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    if (reservation.status !== 'PENDING') {
+      return res.status(400).json({ message: 'This reservation is no longer awaiting approval.' });
+    }
+
+    // Cancel and void the pending payment intent (no money was taken)
+    await prisma.$transaction([
+      prisma.reservation.update({ where: { id }, data: { status: 'CANCELLED' } }),
+      prisma.payment.updateMany({ where: { reservationId: id, paymentStatus: 'PENDING' }, data: { paymentStatus: 'FAILED' } }),
+    ]);
+
+    const pName = reservation.parkingLocation.name;
+    createNotification({
+      userId: reservation.userId, reservationId: id, parkingName: pName,
+      title: 'Reservation declined',
+      body: `Your long-term request for ${pName} was declined by the owner. You were not charged.`,
+      type: 'RESERVATION_REJECTED',
+    });
+
+    return res.json({ message: 'Reservation rejected' });
+  } catch (error) {
+    throw new AppError('Failed to reject reservation', 500);
+  }
+};
+
 export const getOwnerStats = async (req: AuthRequest, res: Response) => {
   try {
     const parkings = await prisma.parkingLocation.findMany({

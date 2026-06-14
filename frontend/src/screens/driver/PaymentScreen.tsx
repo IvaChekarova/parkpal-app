@@ -13,6 +13,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useCurrency } from '../../providers/CurrencyProvider';
 import { usePaymentMethods, SavedCard } from '../../providers/PaymentMethodsProvider';
 import { useNotifications } from '../../providers/NotificationProvider';
+import { useAuth } from '../../providers/AuthProvider';
 import { reservationApi, notificationApi } from '../../services/api';
 import {
   luhn, detectBrand, brandLabel, isExpiryValid, parseExpiry,
@@ -37,6 +38,7 @@ export default function PaymentScreen({ route, navigation }: any) {
   const { t } = useTranslation();
   const { cards, addCard } = usePaymentMethods();
   const { refetch: refetchNotifications } = useNotifications();
+  const { user } = useAuth();
 
   // ── Payment mode ──────────────────────────────────────────────
   const [mode, setMode] = useState<PayMode>('new');
@@ -62,6 +64,9 @@ export default function PaymentScreen({ route, navigation }: any) {
   const start = new Date(startTime);
   const end   = new Date(endTime);
   const isOneTime = reservationType === 'ONE_TIME';
+  // Long-term is approval-gated: collect the card now, but defer the charge
+  // until the owner approves. No simulated charge happens on this screen.
+  const isRequest = !isOneTime && !!parking.owner?.id && parking.owner.id !== user?.id;
 
   // ── Validation ────────────────────────────────────────────────
   const validateNew = (): boolean => {
@@ -93,27 +98,28 @@ export default function PaymentScreen({ route, navigation }: any) {
     if (mode === 'new' && !validateNew()) return;
     setProcessing(true);
 
-    // Determine simulated outcome
-    let paid: boolean;
-    if (mode === 'new') {
-      paid = simulatePaymentResult(cardNumber.replace(/\s/g, ''));
-    } else {
-      paid = true; // saved cards always succeed in simulation
-    }
+    // Card metadata to remember which card to charge (no full number stored)
+    const raw = cardNumber.replace(/\s/g, '');
+    const cardBrand = mode === 'new' ? detectBrand(raw) : (selectedCard?.brand ?? null);
+    const cardLast4 = mode === 'new' ? raw.slice(-4) : (selectedCard?.last4 ?? null);
 
-    await new Promise(r => setTimeout(r, 1800));
+    // Request mode (long-term): no charge now — defer to owner approval.
+    if (!isRequest) {
+      // Determine simulated outcome
+      const paid = mode === 'new' ? simulatePaymentResult(raw) : true;
+      await new Promise(r => setTimeout(r, 1800));
 
-    if (!paid) {
-      setProcessing(false);
-      notificationApi.paymentFailed().catch(() => {}); // fire-and-forget
-      refetchNotifications();
-      Toast.show({ type: 'error', text1: t('paymentFailed'), text2: t('paymentFailedDesc') });
-      return;
+      if (!paid) {
+        setProcessing(false);
+        notificationApi.paymentFailed().catch(() => {}); // fire-and-forget
+        refetchNotifications();
+        Toast.show({ type: 'error', text1: t('paymentFailed'), text2: t('paymentFailedDesc') });
+        return;
+      }
     }
 
     // Optionally save new card (only metadata — no full number stored)
     if (mode === 'new' && saveCard) {
-      const raw = cardNumber.replace(/\s/g, '');
       const p = parseExpiry(expiry)!;
       await addCard({
         cardholderName: cardholderName.trim(),
@@ -130,9 +136,15 @@ export default function PaymentScreen({ route, navigation }: any) {
         reservationType,
         startTime,
         endTime,
+        cardBrand: cardBrand ?? undefined,
+        cardLast4: cardLast4 ?? undefined,
       });
       refetchNotifications();
-      Toast.show({ type: 'success', text1: t('paymentSuccess'), text2: `${t('reservationCode')}: ${data.ticketCode}` });
+      if (data.status === 'PENDING') {
+        Toast.show({ type: 'success', text1: t('requestSentTitle'), text2: t('requestSentDesc') });
+      } else {
+        Toast.show({ type: 'success', text1: t('paymentSuccess'), text2: `${t('reservationCode')}: ${data.ticketCode}` });
+      }
       navigation.replace('DigitalTicket', { reservation: data });
     } catch (err: any) {
       const message = err.message === 'Your account is suspended. Please contact support.'
@@ -266,7 +278,9 @@ export default function PaymentScreen({ route, navigation }: any) {
           {/* ── Notice ────────────────────────────────────────────── */}
           <View style={[styles.notice, { backgroundColor: Colors.warning + '18', borderColor: Colors.warning + '40' }]}>
             <Ionicons name="information-circle-outline" size={14} color={Colors.warning} />
-            <Text style={[styles.noticeText, { color: Colors.warning }]}>{t('simulatedPaymentNotice')}</Text>
+            <Text style={[styles.noticeText, { color: Colors.warning }]}>
+              {isRequest ? t('deferredChargeNotice') : t('simulatedPaymentNotice')}
+            </Text>
           </View>
 
           {/* ── Pay button ────────────────────────────────────────── */}
@@ -279,12 +293,14 @@ export default function PaymentScreen({ route, navigation }: any) {
             {processing ? (
               <>
                 <ActivityIndicator color="#FFF" size="small" />
-                <Text style={styles.payBtnText}>{t('processingPayment')}</Text>
+                <Text style={styles.payBtnText}>{isRequest ? t('submittingRequest') : t('processingPayment')}</Text>
               </>
             ) : (
               <>
-                <Ionicons name="lock-closed" size={16} color="#FFF" />
-                <Text style={styles.payBtnText}>{t('payNow')} · {formatPrice(totalPrice)}</Text>
+                <Ionicons name={isRequest ? 'send-outline' : 'lock-closed'} size={16} color="#FFF" />
+                <Text style={styles.payBtnText}>
+                  {isRequest ? t('submitReservationRequest') : `${t('payNow')} · ${formatPrice(totalPrice)}`}
+                </Text>
               </>
             )}
           </TouchableOpacity>

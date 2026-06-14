@@ -45,6 +45,10 @@ const TYPE_STYLE: Record<string, { icon: string; color: string }> = {
   OWNER_RESERVATION_CANCELLED:  { icon: 'close-circle-outline',       color: Colors.warning  },
   PAYMENT_RECEIVED:             { icon: 'cash-outline',               color: Colors.success  },
   NEW_REVIEW:                   { icon: 'star-outline',               color: Colors.warning  },
+  // Long-term approval flow
+  RESERVATION_PENDING:          { icon: 'hourglass-outline',          color: Colors.warning  },
+  RESERVATION_APPROVAL_NEEDED:  { icon: 'help-circle-outline',        color: Colors.warning  },
+  RESERVATION_REJECTED:         { icon: 'close-circle-outline',       color: Colors.error    },
   // System
   SYSTEM:                       { icon: 'information-circle-outline', color: '#94A3B8'       },
 };
@@ -168,6 +172,13 @@ export default function NotificationsScreen({ navigation }: any) {
 
   const unread = notifications.filter(n => !n.isRead).length;
 
+  const viewReservationRequest = () => {
+    const reservationId = selectedNotification?.data?.reservationId;
+    if (!reservationId) return;
+    setSelectedNotification(null);
+    navigation.navigate('OwnerReservations', { reservationId });
+  };
+
   const renderItem = ({ item }: { item: AppNotification }) => {
     const style  = TYPE_STYLE[item.type] ?? DEFAULT_STYLE;
     const { title, body } = getText(item);
@@ -257,6 +268,17 @@ export default function NotificationsScreen({ navigation }: any) {
               </View>
 
               <Text style={[styles.modalBody, { color: colors.textSecondary }]}>{body}</Text>
+
+              {selectedNotification.type === 'RESERVATION_APPROVAL_NEEDED'
+                && selectedNotification.data?.reservationId && (
+                <TouchableOpacity
+                  onPress={viewReservationRequest}
+                  style={[styles.modalAction, { backgroundColor: Colors.primary }]}
+                >
+                  <Ionicons name="open-outline" size={17} color="#FFF" />
+                  <Text style={styles.modalActionText}>{t('viewRequest')}</Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
           </TouchableOpacity>
         </TouchableOpacity>
@@ -356,6 +378,16 @@ const styles = StyleSheet.create({
   typePillText: { ...Typography.captionMedium },
   metaText: { ...Typography.caption },
   modalBody: { ...Typography.body, lineHeight: 24 },
+  modalAction: {
+    height: 48,
+    marginTop: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+  },
+  modalActionText: { ...Typography.bodyMedium, color: '#FFF' },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, paddingBottom: 80 },
   emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },

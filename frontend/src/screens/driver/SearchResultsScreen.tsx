@@ -28,10 +28,19 @@ export default function SearchResultsScreen({ route, navigation }: any) {
   const [parkings, setParkings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   const mapRef = useRef<MapView>(null);
 
   const sheetY = useRef(new Animated.Value(SCREEN_HEIGHT - SHEET_MID)).current;
   const lastY = useRef(SCREEN_HEIGHT - SHEET_MID);
+
+  // Use search location coords if available, otherwise default to Skopje centre.
+  const initialRegion = {
+    latitude:  params.location?.latitude  ?? 41.9981,
+    longitude: params.location?.longitude ?? 21.4254,
+    latitudeDelta:  0.05,
+    longitudeDelta: 0.05,
+  };
 
   const panResponder = PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 5,
@@ -80,24 +89,27 @@ export default function SearchResultsScreen({ route, navigation }: any) {
       const { data } = await parkingApi.search(query);
       const results: any[] = Array.isArray(data) ? data : [];
       setParkings(results);
-
-      // Nudge the map to the first result so the native layer redraws
-      // and markers become visible immediately — no zoom change.
-      if (results.length > 0) {
-        const p = results[0];
-        setTimeout(() => {
-          mapRef.current?.animateToRegion(
-            { latitude: p.latitude, longitude: p.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 },
-            1, // 1 ms — imperceptible to the user
-          );
-        }, 300);
-      }
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
   };
+
+  // Once both the map is ready AND results are loaded, nudge the region by an
+  // imperceptible amount. This forces the native map layer to commit the
+  // markers so the price tags appear immediately without user interaction.
+  useEffect(() => {
+    if (!mapReady || parkings.length === 0) return;
+    const id = setTimeout(() => {
+      mapRef.current?.animateToRegion(
+        { ...initialRegion, latitudeDelta: initialRegion.latitudeDelta + 0.0001 },
+        1,
+      );
+    }, 50);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, parkings.length]);
 
   const getAvailabilityColor = (p: any) => {
     const ratio = p.availableSpots / p.totalSpots;
@@ -125,14 +137,6 @@ export default function SearchResultsScreen({ route, navigation }: any) {
     return `${t('oneTimeSummary')} · ${loc}${dateStr ? ` · ${dateStr}` : ''}`;
   };
 
-  // Use search location coords if available, otherwise default to Skopje centre.
-  const initialRegion = {
-    latitude:  params.location?.latitude  ?? 41.9981,
-    longitude: params.location?.longitude ?? 21.4254,
-    latitudeDelta:  0.05,
-    longitudeDelta: 0.05,
-  };
-
   return (
     <View style={styles.container}>
       {/* Map */}
@@ -143,6 +147,7 @@ export default function SearchResultsScreen({ route, navigation }: any) {
         initialRegion={initialRegion}
         customMapStyle={isDark ? darkMapStyle : []}
         showsUserLocation
+        onMapReady={() => setMapReady(true)}
       >
         {parkings.map(p => (
           <Marker key={p.id} coordinate={{ latitude: p.latitude, longitude: p.longitude }} onPress={() => handleMarkerPress(p)}>
@@ -173,7 +178,7 @@ export default function SearchResultsScreen({ route, navigation }: any) {
 
         <View style={styles.sheetHeader}>
           <Text style={[styles.sheetTitle, { color: colors.text }]}>
-            {loading ? t('searching') : t('parkingsFound_other', { count: parkings.length })}
+            {loading ? t('searching') : t(parkings.length === 1 ? 'parkingsFound_one' : 'parkingsFound_other', { count: parkings.length })}
           </Text>
           <TouchableOpacity style={[styles.filterBtn, { borderColor: colors.border }]}>
             <Ionicons name="options-outline" size={16} color={colors.text} />

@@ -126,8 +126,12 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const selDay = new Date(date); selDay.setHours(0, 0, 0, 0);
 
+      const maxDay = new Date(today); maxDay.setDate(maxDay.getDate() + 5);
+
       if (selDay < today) {
         errs.date = t('pastDateError');
+      } else if (selDay > maxDay) {
+        errs.date = t('maxAdvanceError', { days: 5 });
       }
 
       const start = combineDateAndTime(date, startTime);
@@ -197,6 +201,8 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
       endISO = e.toISOString();
     }
 
+    // Long-term still goes through the card screen so the driver picks the card
+    // to be charged — but the charge is deferred until the owner approves.
     navigation.navigate('Payment', {
       parking,
       reservationType: isOneTime ? 'ONE_TIME' : 'LONG_TERM',
@@ -237,11 +243,28 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
     return undefined;
   };
 
+  // One-time bookings can be made at most 5 days in advance
+  const pickerMaxDate = (): Date | undefined => {
+    if (picker === 'date') {
+      const max = new Date(); max.setDate(max.getDate() + 5);
+      return max;
+    }
+    return undefined;
+  };
+
+  // Snap a time to the nearest 15-minute mark (00, 15, 30, 45).
+  // Safety net for Android (where minuteInterval is unreliable) and default values.
+  const snapTo15 = (d: Date): Date => {
+    const snapped = new Date(d);
+    snapped.setMinutes(Math.round(d.getMinutes() / 15) * 15, 0, 0);
+    return snapped;
+  };
+
   const onPickerChange = (_: any, selected?: Date) => {
     if (!selected) { setPicker(null); return; }
     if (picker === 'date') setDate(selected);
-    else if (picker === 'startTime') setStartTime(selected);
-    else if (picker === 'endTime') setEndTime(selected);
+    else if (picker === 'startTime') setStartTime(snapTo15(selected));
+    else if (picker === 'endTime') setEndTime(snapTo15(selected));
     else if (picker === 'fromDate') setFromDate(selected);
     else if (picker === 'toDate') setToDate(selected);
     if (Platform.OS === 'android') setPicker(null);
@@ -504,7 +527,6 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
               <Button
                 title={t('reserveSpot')}
                 onPress={handleReserve}
-
                 disabled={spots === 0}
                 style={styles.reserveBtn}
                 fullWidth={false}
@@ -531,8 +553,10 @@ export default function ParkingDetailsScreen({ route, navigation }: any) {
             mode={pickerMode()}
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             minimumDate={pickerMinDate()}
+            maximumDate={pickerMaxDate()}
             onChange={onPickerChange}
             textColor={isDark ? '#FFFFFF' : '#000000'}
+            minuteInterval={15}
           />
         </View>
       )}

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 interface Reservation {
   id: string;
-  status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  status: 'PENDING' | 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   reservationType: 'ONE_TIME' | 'LONG_TERM';
   startTime: string;
   endTime: string;
@@ -27,6 +27,7 @@ interface ReservationCardProps {
 }
 
 const STATUS_VARIANTS: Record<string, any> = {
+  PENDING: 'warning',
   UPCOMING: 'info',
   ACTIVE: 'success',
   COMPLETED: 'default',
@@ -44,13 +45,14 @@ export const ReservationCard: React.FC<ReservationCardProps> = ({
   const start = new Date(reservation.startTime);
   const end = new Date(reservation.endTime);
   const statusLabels: Record<string, string> = {
-    UPCOMING: t('upcoming'), ACTIVE: t('active'), COMPLETED: t('completed'), CANCELLED: t('cancelled'),
+    PENDING: t('pendingApproval'), UPCOMING: t('upcoming'), ACTIVE: t('active'), COMPLETED: t('completed'), CANCELLED: t('cancelled'),
   };
   const statusBadge = { label: statusLabels[reservation.status] ?? reservation.status, variant: STATUS_VARIANTS[reservation.status] };
 
   const minNoticeMs = reservation.reservationType === 'LONG_TERM' ? 24 * 60 * 60 * 1000 : 30 * 60 * 1000;
   const cancellationDeadline = new Date(start.getTime() - minNoticeMs);
-  const canCancel = reservation.status === 'UPCOMING' && Date.now() < cancellationDeadline.getTime();
+  const canCancel = reservation.status === 'PENDING'
+    || (reservation.status === 'UPCOMING' && Date.now() < cancellationDeadline.getTime());
   const showTicket = reservation.status === 'UPCOMING' || reservation.status === 'ACTIVE';
 
   return (

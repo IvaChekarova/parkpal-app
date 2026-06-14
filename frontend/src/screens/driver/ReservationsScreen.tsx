@@ -57,8 +57,9 @@ export default function ReservationsScreen({ navigation }: any) {
   };
 
   const filtered = reservations.filter(r =>
-    r.reservationType === tab && (r.status === 'UPCOMING' || r.status === 'ACTIVE')
+    r.reservationType === tab && (r.status === 'PENDING' || r.status === 'UPCOMING' || r.status === 'ACTIVE')
   );
+  const pending = filtered.filter(r => r.status === 'PENDING');
   const active = filtered.filter(r => r.status === 'ACTIVE');
   const upcoming = filtered.filter(r => r.status === 'UPCOMING');
 
@@ -116,9 +117,10 @@ export default function ReservationsScreen({ navigation }: any) {
           renderItem={null}
           ListHeaderComponent={() => (
             <View style={styles.listContent}>
+              {renderSection(t('pendingApproval'), pending)}
               {renderSection(t('active'), active)}
               {renderSection(t('upcoming'), upcoming)}
-              {active.length === 0 && upcoming.length === 0 && (
+              {pending.length === 0 && active.length === 0 && upcoming.length === 0 && (
                 <View style={styles.empty}>
                   <Ionicons name="calendar-outline" size={56} color={colors.textMuted} />
                   <Text style={[styles.emptyTitle, { color: colors.text }]}>{t('noReservations')}</Text>

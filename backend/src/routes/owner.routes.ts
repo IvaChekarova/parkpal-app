@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createParking, getOwnerParkings, updateParking, toggleParkingActive, getOwnerReservations, getOwnerStats } from '../controllers/owner.controller';
+import { createParking, getOwnerParkings, updateParking, toggleParkingActive, getOwnerReservations, getOwnerStats, approveReservation, rejectReservation } from '../controllers/owner.controller';
 import { getOwnerReviews } from '../controllers/review.controller';
 import { authenticate, requireRole } from '../middleware/auth.middleware';
 const router = Router();
@@ -9,6 +9,8 @@ router.get('/parkings', getOwnerParkings);
 router.patch('/parkings/:id', updateParking);
 router.patch('/parkings/:id/toggle-active', toggleParkingActive);
 router.get('/reservations', getOwnerReservations);
+router.patch('/reservations/:id/approve', approveReservation);
+router.patch('/reservations/:id/reject', rejectReservation);
 router.get('/stats', getOwnerStats);
 router.get('/reviews', getOwnerReviews);
 export default router;

@@ -41,6 +41,8 @@ export const reservationApi = {
     reservationType: 'ONE_TIME' | 'LONG_TERM';
     startTime: string;
     endTime: string;
+    cardBrand?: string;
+    cardLast4?: string;
   }) => api.post('/reservations', data),
   getMine: () => api.get('/reservations/me'),
   getById: (id: string) => api.get(`/reservations/${id}`),
@@ -56,6 +58,8 @@ export const ownerApi = {
   updateParking: (id: string, data: any) => api.patch(`/owner/parkings/${id}`, data),
   toggleActive: (id: string) => api.patch(`/owner/parkings/${id}/toggle-active`),
   getReservations: () => api.get('/owner/reservations'),
+  approveReservation: (id: string) => api.patch(`/owner/reservations/${id}/approve`),
+  rejectReservation: (id: string) => api.patch(`/owner/reservations/${id}/reject`),
   getStats: () => api.get('/owner/stats'),
 };
 

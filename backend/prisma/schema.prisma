@@ -29,6 +29,7 @@ enum ReservationType {
 }
 
 enum ReservationStatus {
+  PENDING
   UPCOMING
   ACTIVE
   COMPLETED
@@ -185,6 +186,8 @@ model Payment {
   paymentMethod        PaymentMethod @default(CARD)
   paymentStatus        PaymentStatus @default(PAID)
   transactionReference String        @unique
+  cardBrand            String?
+  cardLast4            String?
   paidAt               DateTime?
   createdAt            DateTime      @default(now())
 

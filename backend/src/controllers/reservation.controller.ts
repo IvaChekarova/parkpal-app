@@ -20,7 +20,7 @@ function generateTransactionRef(): string {
 
 export const createReservation = async (req: AuthRequest, res: Response) => {
   try {
-    const { parkingLocationId, reservationType, startTime, endTime } = req.body;
+    const { parkingLocationId, reservationType, startTime, endTime, cardBrand, cardLast4 } = req.body;
     const userId = req.user!.id;
 
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { status: true } });
@@ -47,6 +47,11 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
       }
       if (durationMinutes > 360) {
         return res.status(400).json({ message: 'One-time reservations cannot exceed 6 hours' });
+      }
+      // Bookings can be made at most 5 days in advance
+      const maxAdvance = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+      if (start > maxAdvance) {
+        return res.status(400).json({ message: 'Bookings can be made at most 5 days in advance' });
       }
     }
 
@@ -78,7 +83,7 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
     const conflicts = await prisma.reservation.count({
       where: {
         parkingLocationId,
-        status: { in: ['UPCOMING', 'ACTIVE'] },
+        status: { in: ['PENDING', 'UPCOMING', 'ACTIVE'] },
         OR: [{ startTime: { lt: end }, endTime: { gt: start } }],
       },
     });
@@ -89,7 +94,7 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
     const userConflict = await prisma.reservation.count({
       where: {
         userId, reservationType,
-        status: { in: ['UPCOMING', 'ACTIVE'] },
+        status: { in: ['PENDING', 'UPCOMING', 'ACTIVE'] },
         OR: [{ startTime: { lt: end }, endTime: { gt: start } }],
       },
     });
@@ -110,6 +115,7 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
 
     const ticketCode = generateTicketCode();
     const reservationId = uuidv4();
+    const pName = parking.name;
 
     const qrPayload = {
       reservationId,
@@ -121,6 +127,75 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
       ticketCode,
     };
 
+    // Long-term bookings on someone else's private parking require owner approval.
+    // These are created as PENDING with no payment — the card is charged only
+    // once the owner approves (see approveReservation in owner.controller).
+    const requiresApproval =
+      reservationType === 'LONG_TERM' && !!parking.ownerId && parking.ownerId !== userId;
+
+    if (requiresApproval) {
+      if (!cardBrand || !cardLast4 || !/^\d{4}$/.test(String(cardLast4))) {
+        return res.status(400).json({ message: 'A valid payment card is required for long-term requests' });
+      }
+
+      const reservation = await prisma.reservation.create({
+        data: {
+          id: reservationId,
+          userId,
+          parkingLocationId,
+          reservationType: reservationType as any,
+          startTime: start,
+          endTime: end,
+          durationMinutes,
+          chargedHours,
+          totalPrice,
+          status: 'PENDING',
+          qrCode: reservationId,
+          ticketCode,
+          // Payment intent — records which card will be charged on approval,
+          // but no money is taken yet (paymentStatus PENDING, paidAt null).
+          payment: {
+            create: {
+              userId,
+              amount: totalPrice,
+              currency: 'EUR',
+              paymentMethod: 'CARD',
+              paymentStatus: 'PENDING',
+              transactionReference: generateTransactionRef(),
+              cardBrand: cardBrand ?? null,
+              cardLast4: cardLast4 ?? null,
+            },
+          },
+          qrTicket: { create: { ticketData: qrPayload } },
+        },
+        include: {
+          parkingLocation: { select: PARKING_LOCATION_SELECT },
+          payment: true,
+          qrTicket: true,
+        },
+      });
+
+      const dateStr = start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      // Driver: request received
+      createNotification({
+        userId, reservationId, parkingName: pName,
+        title: 'Reservation requested',
+        body: `Your long-term request for ${pName} is awaiting owner approval.`,
+        type: 'RESERVATION_PENDING',
+      });
+      // Owner: approval needed
+      createNotification({
+        userId: parking.ownerId!, reservationId, parkingName: pName,
+        amount: `€${totalPrice.toFixed(2)}`,
+        title: 'Approval needed',
+        body: `A driver requested a long-term spot at "${pName}" from ${dateStr}. Review and approve.`,
+        type: 'RESERVATION_APPROVAL_NEEDED',
+      });
+
+      return res.status(201).json(reservation);
+    }
+
+    // Standard flow — immediate payment & confirmation
     const reservation = await prisma.reservation.create({
       data: {
         id: reservationId,
@@ -143,6 +218,8 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
             paymentMethod: 'CARD',
             paymentStatus: 'PAID',
             transactionReference: generateTransactionRef(),
+            cardBrand: cardBrand ?? null,
+            cardLast4: cardLast4 ?? null,
             paidAt: new Date(),
           },
         },
@@ -158,8 +235,7 @@ export const createReservation = async (req: AuthRequest, res: Response) => {
     });
 
     // Fire-and-forget notifications — driver
-    const pName = parking.name;
-    const rid   = reservation.id;
+    const rid = reservation.id;
     createNotification({ userId, reservationId: rid, parkingName: pName, title: 'Reservation confirmed', body: `Your reservation at ${pName} has been confirmed.`, type: 'RESERVATION_CONFIRMED' });
     createNotification({ userId, reservationId: rid, amount: `€${totalPrice.toFixed(2)}`, title: 'Payment successful', body: `Your payment of €${totalPrice.toFixed(2)} was successful.`, type: 'PAYMENT_SUCCESSFUL' });
     createNotification({ userId, reservationId: rid, parkingName: pName, title: 'Ticket ready', body: `Your QR ticket for ${pName} is ready to use.`, type: 'QR_TICKET_READY' });
@@ -262,6 +338,28 @@ export const cancelReservation = async (req: AuthRequest, res: Response) => {
     }
     if (reservation.status === 'CANCELLED') {
       return res.status(400).json({ message: 'This reservation is already cancelled.' });
+    }
+
+    // PENDING (awaiting owner approval) — no payment taken yet, cancel freely.
+    if (reservation.status === 'PENDING') {
+      await prisma.$transaction([
+        prisma.reservation.update({ where: { id }, data: { status: 'CANCELLED' } }),
+        prisma.payment.updateMany({
+          where: { reservationId: id, paymentStatus: 'PENDING' },
+          data: { paymentStatus: 'FAILED' },
+        }),
+      ]);
+      if (reservation.parkingLocation.ownerId && reservation.parkingLocation.ownerId !== reservation.userId) {
+        createNotification({
+          userId: reservation.parkingLocation.ownerId,
+          reservationId: id,
+          parkingName: reservation.parkingLocation.name,
+          title: 'Request withdrawn',
+          body: `A driver withdrew their long-term request for "${reservation.parkingLocation.name}".`,
+          type: 'OWNER_RESERVATION_CANCELLED',
+        });
+      }
+      return res.json({ message: 'Reservation cancelled successfully' });
     }
 
     const minutesUntilStart = (new Date(reservation.startTime).getTime() - Date.now()) / 60000;
