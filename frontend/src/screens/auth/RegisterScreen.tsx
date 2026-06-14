@@ -105,7 +105,7 @@ export default function RegisterScreen({ navigation }: any) {
             />
             <Input
               label={t('password')}
-              placeholder={t('passwordTooShort')}
+              placeholder={t('passwordPlaceholder')}
               value={password}
               onChangeText={setPassword}
               secureTextEntry

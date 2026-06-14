@@ -78,7 +78,20 @@ export default function SearchResultsScreen({ route, navigation }: any) {
       }
 
       const { data } = await parkingApi.search(query);
-      setParkings(Array.isArray(data) ? data : []);
+      const results: any[] = Array.isArray(data) ? data : [];
+      setParkings(results);
+
+      // Nudge the map to the first result so the native layer redraws
+      // and markers become visible immediately — no zoom change.
+      if (results.length > 0) {
+        const p = results[0];
+        setTimeout(() => {
+          mapRef.current?.animateToRegion(
+            { latitude: p.latitude, longitude: p.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 },
+            1, // 1 ms — imperceptible to the user
+          );
+        }, 300);
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -112,9 +125,13 @@ export default function SearchResultsScreen({ route, navigation }: any) {
     return `${t('oneTimeSummary')} · ${loc}${dateStr ? ` · ${dateStr}` : ''}`;
   };
 
-  const initialRegion = parkings.length > 0
-    ? { latitude: parkings[0].latitude, longitude: parkings[0].longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }
-    : { latitude: 41.9981, longitude: 21.4254, latitudeDelta: 0.05, longitudeDelta: 0.05 };
+  // Use search location coords if available, otherwise default to Skopje centre.
+  const initialRegion = {
+    latitude:  params.location?.latitude  ?? 41.9981,
+    longitude: params.location?.longitude ?? 21.4254,
+    latitudeDelta:  0.05,
+    longitudeDelta: 0.05,
+  };
 
   return (
     <View style={styles.container}>

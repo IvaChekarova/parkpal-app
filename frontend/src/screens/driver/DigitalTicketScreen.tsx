@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { format, differenceInDays } from 'date-fns';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useCurrency } from '../../providers/CurrencyProvider';
-import { reservationApi } from '../../services/api';
+import { reservationApi, iotApi } from '../../services/api';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme/colors';
@@ -25,6 +25,7 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
   const { colors, isDark } = useTheme();
   const { formatPrice } = useCurrency();
   const { t } = useTranslation();
+  const [gateLoading, setGateLoading] = useState(false);
 
   const parking = reservation.parkingLocation;
   const isLongTerm = reservation.reservationType === 'LONG_TERM';
@@ -53,11 +54,21 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
   };
 
   // ── QR value ──────────────────────────────────────────────────
-  const qrValue = reservation.qrTicket
-    ? JSON.stringify(reservation.qrTicket.ticketData)
-    : reservation.ticketCode;
+  const qrValue = reservation.ticketCode;
 
   // ── Actions ───────────────────────────────────────────────────
+  const handleOpenGate = async () => {
+    setGateLoading(true);
+    try {
+      const { data } = await iotApi.verifyTicket(reservation.ticketCode);
+      Toast.show({ type: 'success', text1: 'Gate opening!', text2: data.message });
+    } catch (err: any) {
+      Toast.show({ type: 'error', text1: 'Gate not opened', text2: err.message });
+    } finally {
+      setGateLoading(false);
+    }
+  };
+
   const handleCancel = () => {
     Alert.alert(
       t('cancelReservation'),
@@ -208,6 +219,14 @@ export default function DigitalTicketScreen({ route, navigation }: any) {
             <Ionicons name="navigate-outline" size={18} color={Colors.primary} />
             <Text style={[styles.mapBtnText, { color: Colors.primary }]}>{t('viewOnMap')}</Text>
           </TouchableOpacity>
+
+          {(reservation.status === 'UPCOMING' || reservation.status === 'ACTIVE') && (
+            <Button
+              title={gateLoading ? '...' : '🚗  Open Entry Gate'}
+              onPress={handleOpenGate}
+              loading={gateLoading}
+            />
+          )}
 
           {canCancel && (
             <Button title={t('cancelReservation')} onPress={handleCancel} variant="danger" />

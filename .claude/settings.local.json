@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e \"const { SerialPort } = require\\('serialport'\\); console.log\\('serialport ok'\\)\")",
+      "Bash(curl -s -X POST http://localhost:3000/auth/register -H 'Content-Type: application/json' -d '{\"fullName\":\"Test User\",\"email\":\"test_new_123@test.com\",\"password\":\"Test123!\",\"role\":\"DRIVER\"}')",
+      "Bash(curl -s http://localhost:3000/health)",
+      "Bash(npx ts-node *)",
+      "Bash(npx ts-node-dev *)",
+      "Bash(curl -s -X POST http://localhost:3000/auth/register -H 'Content-Type: application/json' -d '{\"fullName\":\"Test User\",\"email\":\"testregister99@test.com\",\"password\":\"Test123!\",\"role\":\"DRIVER\"}')",
+      "Bash(python3 -m json.tool)"
+    ]
+  }
+}

@@ -18,6 +18,7 @@ import iotRoutes from './routes/iot.routes';
 import notificationRoutes from './routes/notification.routes';
 import reviewRoutes from './routes/review.routes';
 import { errorHandler } from './middleware/error.middleware';
+import { initArduinoService } from './services/arduino.service';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -53,6 +54,7 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`🚀 ParkPal API running on port ${PORT}`);
   console.log(`📍 Environment: ${process.env.NODE_ENV}`);
+  initArduinoService(); // non-blocking — safe if Arduino is not connected
 });
 
 export default app;

@@ -73,7 +73,7 @@ export default function LoginScreen({ navigation }: any) {
 
             <Input
               label={t('password')}
-              placeholder={t('passwordPlaceholder')}
+              placeholder={t('passwordLoginPlaceholder')}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -82,11 +82,18 @@ export default function LoginScreen({ navigation }: any) {
               containerStyle={{ marginTop: Spacing.md }}
             />
 
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ForgotPassword')}
+              style={styles.forgotBtn}
+            >
+              <Text style={[styles.forgotText, { color: Colors.primary }]}>{t('forgotPassword')}</Text>
+            </TouchableOpacity>
+
             <Button
               title={t('login')}
               onPress={handleLogin}
               loading={loading}
-              style={{ marginTop: Spacing.xl }}
+              style={{ marginTop: Spacing.md }}
             />
           </View>
 
@@ -130,6 +137,8 @@ const styles = StyleSheet.create({
     height: 50, borderRadius: BorderRadius.lg, borderWidth: 1,
   },
   googleText: { ...Typography.bodyMedium },
+  forgotBtn:   { alignSelf: 'flex-end', marginTop: Spacing.sm },
+  forgotText:  { ...Typography.caption },
   registerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   registerText: { ...Typography.body },
   registerLink: { ...Typography.bodyMedium },

@@ -13,12 +13,20 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { parkingApi } from '../../services/api';
 import { Colors, Typography, Spacing, BorderRadius } from '../../theme/colors';
 import { useTranslation } from 'react-i18next';
+import { reverseGeocodeLabel } from '../../utils/geocoding';
 
 type SearchType = 'ONE_TIME' | 'LONG_TERM';
 type ParkingTypeFilter = 'ALL' | 'PUBLIC' | 'PRIVATE';
 type PickerField = 'date' | 'fromDate' | 'toDate' | null;
 
-const POPULAR = ['Centar', 'Debar Maalo', 'Karposh', 'Aerodrom', 'Kisela Voda'];
+// Each entry carries both language labels and coordinates for accurate searching
+const POPULAR = [
+  { en: 'Centar',      mk: 'Центар',       lat: 41.9961, lng: 21.4314 },
+  { en: 'Debar Maalo', mk: 'Дебар Маало',  lat: 42.0017, lng: 21.4178 },
+  { en: 'Karposh',     mk: 'Карпош',       lat: 42.0050, lng: 21.3900 },
+  { en: 'Aerodrom',    mk: 'Аеродром',     lat: 41.9835, lng: 21.4690 },
+  { en: 'Kisela Voda', mk: 'Кисела Вода',  lat: 41.9680, lng: 21.4510 },
+];
 
 function nextDay(offset = 1): Date {
   const d = new Date();
@@ -71,9 +79,11 @@ export default function SearchScreen({ navigation, route }: any) {
     setSuggestions([]);
   };
 
-  const selectPopular = (name: string) => {
-    setLocation(name);
-    setSelectedLocation({ name });
+  const selectPopular = (item: typeof POPULAR[0]) => {
+    const label = i18n.language === 'mk' ? item.mk : item.en;
+    setLocation(label);
+    // Pass coordinates so the search is accurate regardless of display language
+    setSelectedLocation({ name: item.en, latitude: item.lat, longitude: item.lng });
     setSuggestions([]);
   };
 
@@ -86,8 +96,7 @@ export default function SearchScreen({ navigation, route }: any) {
         return;
       }
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const [geo] = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-      const name = geo?.city || geo?.district || geo?.region || t('currentLocation');
+      const name = await reverseGeocodeLabel(loc.coords.latitude, loc.coords.longitude, i18n.language) || t('currentLocation');
       setLocation(name);
       setSelectedLocation({ name, latitude: loc.coords.latitude, longitude: loc.coords.longitude });
       setSuggestions([]);
@@ -231,14 +240,16 @@ export default function SearchScreen({ navigation, route }: any) {
                   <Ionicons name="flame-outline" size={12} color={colors.textMuted} />
                   <Text style={[styles.boxHeaderText, { color: colors.textMuted }]}>{t('popularAreas')}</Text>
                 </View>
-                {POPULAR.map((name, i) => (
+                {POPULAR.map((item, i) => (
                   <TouchableOpacity
-                    key={name}
-                    onPress={() => selectPopular(name)}
+                    key={item.en}
+                    onPress={() => selectPopular(item)}
                     style={[styles.suggestionRow, i < POPULAR.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
                   >
                     <Ionicons name="location" size={14} color={Colors.primary} />
-                    <Text style={[styles.suggestionName, { color: colors.text }]}>{name}</Text>
+                    <Text style={[styles.suggestionName, { color: colors.text }]}>
+                      {i18n.language === 'mk' ? item.mk : item.en}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>

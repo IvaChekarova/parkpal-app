@@ -47,7 +47,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </View>
 
-      <View style={styles.center}>
+      <View style={styles.right}>
         {locationText && (
           <TouchableOpacity style={[styles.locationPill, { backgroundColor: colors.surfaceAlt }]}>
             <Ionicons name="location" size={12} color={Colors.primary} />
@@ -56,9 +56,6 @@ export const Header: React.FC<HeaderProps> = ({
             </Text>
           </TouchableOpacity>
         )}
-      </View>
-
-      <View style={styles.right}>
         {rightIcon && (
           <TouchableOpacity onPress={onRightPress} style={styles.iconBtn} activeOpacity={0.7}>
             <View style={[styles.iconBg, { backgroundColor: colors.surfaceAlt }]}>
@@ -85,9 +82,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     height: 60,
   },
-  left: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
-  center: { flex: 1, alignItems: 'center' },
-  right: { flex: 1, alignItems: 'flex-end' },
+  left:  { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   backBtn: { padding: 4 },
   logo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logoIcon: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

@@ -38,6 +38,7 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "scheme": "parkpal",
     "plugins": [
       "expo-location",
       "expo-image-picker"

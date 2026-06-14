@@ -17,6 +17,7 @@ import { Header } from '../../components/ui/Header';
 import { ParkingCard } from '../../components/parking/ParkingCard';
 import { Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme/colors';
 import { useTranslation } from 'react-i18next';
+import { reverseGeocodeLabel } from '../../utils/geocoding';
 
 const DARK_MAP_STYLE = [
   { elementType: 'geometry', stylers: [{ color: '#0A0E1A' }] },
@@ -37,7 +38,7 @@ export default function HomeScreen({ navigation }: any) {
   const { colors, isDark } = useTheme();
   useAuth();
   const { formatPrice } = useCurrency();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { unreadCount, refetch: refetchNotifications } = useNotifications();
   const mapRef = useRef<MapView>(null);
 
@@ -79,8 +80,8 @@ export default function HomeScreen({ navigation }: any) {
         setUserLocation({ latitude: lat, longitude: lng });
 
         try {
-          const [geocode] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
-          if (geocode) setCityName(geocode.city || geocode.region || 'Skopje');
+          const label = await reverseGeocodeLabel(lat, lng, i18n.language);
+          setCityName(label || 'Skopje');
         } catch {
           setCityName('Skopje');
         }
